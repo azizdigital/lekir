@@ -1,5 +1,7 @@
 """Lekir · jana contoh suara dengan sherpa-onnx (sama enjin seperti APK) untuk diuji whisper."""
-import sys, time, sherpa_onnx, soundfile as sf
+import sys, time, sherpa_onnx, soundfile as sf, numpy as np
+from math import gcd
+from scipy.signal import resample_poly
 V = sys.argv[1]; OUT = sys.argv[2]
 def tts(d, data_dir=""):
     cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
@@ -15,4 +17,5 @@ cases = [
 for d, dd, text, name in cases:
     t = tts(d, dd); t0 = time.time(); a = t.generate(text, sid=0, speed=1.0); dt = time.time() - t0
     sf.write(f"{OUT}/{name}.wav", a.samples, a.sample_rate)
+    g = gcd(16000, a.sample_rate); sf.write(f"{OUT}/{name}-16k.wav", resample_poly(np.array(a.samples), 16000 // g, a.sample_rate // g), 16000, subtype="PCM_16")
     print(f"{name}: {len(a.samples)/a.sample_rate:.1f}s audio, {dt:.2f}s jana, {a.sample_rate} Hz | {text}")
