@@ -1,0 +1,34 @@
+name: Ujian suara offline
+# Jana contoh suara BM & English dengan enjin yang sama seperti APK, kemudian whisper transkrip semula untuk sahkan kejelasan.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scripts/tts/**', '.github/workflows/tts-test.yml']
+permissions:
+  contents: read
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Model suara
+        run: scripts/tts/fetch-voices.sh /tmp/voices
+      - name: Jana contoh
+        run: |
+          pip install -q sherpa-onnx==1.13.8 soundfile
+          mkdir -p /tmp/out && python scripts/tts/test-voices.py /tmp/voices /tmp/out
+      - name: Whisper semak kejelasan
+        run: |
+          git clone -q --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp /tmp/wcpp
+          cmake -S /tmp/wcpp -B /tmp/wcpp/b -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build /tmp/wcpp/b -j4 --target whisper-cli > /dev/null
+          curl -fsSL -o /tmp/base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+          for f in /tmp/out/*.wav; do
+            ffmpeg -loglevel error -y -i "$f" -ar 16000 -ac 1 "${f%.wav}-16k.wav"
+            L=en; case "$f" in *ms.wav) L=ms;; esac
+            echo "== $(basename "$f") ($L)"; /tmp/wcpp/b/bin/whisper-cli -m /tmp/base.bin -l $L -nt -np -f "${f%.wav}-16k.wav"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: contoh-suara, path: '/tmp/out/*[!k].wav' }
