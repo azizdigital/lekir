@@ -66,9 +66,11 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk Lekir.apk
           echo "Pustaka native dalam APK:"; unzip -l Lekir.apk | grep -E 'lib/arm64-v8a/.*\.so' || true
           unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/liblekirwhisper.so' || { echo "::error::liblekirwhisper.so tiada dalam APK"; exit 1; }
-          if readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep -q 'libomp'; then echo "::error::liblekirwhisper.so perlukan libomp.so (patut statik)"; exit 1; fi
-          nm -D --defined-only android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep -q -i 'kmp\|__kmpc' && echo "OpenMP statik: ada" || echo "::warning::simbol OpenMP tidak kelihatan (mungkin disembunyikan)"
-          strings android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep -q -i 'KMP_\|OMP_NUM_THREADS' && echo "Masa jalan OpenMP dalam .so: ya" || { echo "::error::OpenMP tiada dalam liblekirwhisper.so (transkrip akan sangat perlahan)"; exit 1; }
+          SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so | head -1)
+          for need in $(readelf -d "$SO" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+            case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l Lekir.apk | grep -q "lib/arm64-v8a/$need" || { echo "::error::$need diperlukan tetapi tiada dalam APK"; exit 1; } ;; esac
+          done
+          readelf -d "$SO" | grep -q 'libomp.so' && echo "OpenMP: ya (libomp.so dibungkus)" || { echo "::error::OpenMP tiada (transkrip akan sangat perlahan)"; exit 1; }
           readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep NEEDED || true
           SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | head -1)
           if [ -n "$SO" ]; then N=$(nm -D --defined-only "$SO" | grep -c 'Java_my_lekir_app_WhisperNative_' || true); echo "Fungsi JNI dieksport: $N"; [ "$N" -ge 5 ] || { echo "::error::fungsi JNI whisper tidak dieksport"; exit 1; }; fi

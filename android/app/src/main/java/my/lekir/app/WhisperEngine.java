@@ -54,6 +54,7 @@ class WhisperEngine {
             boolean fp16 = cpu.contains("asimdhp") || cpu.contains("fphp");
             boolean dot = cpu.contains("asimddp");
             if (!"arm64-v8a".equals(abi) || !fp16 || !dot) { libOk = false; libWhy = "cpu"; return false; }
+            try { System.loadLibrary("omp"); } catch (Throwable ignored) {}   // OpenMP (dibungkus dari NDK)
             System.loadLibrary("lekirwhisper");
             libOk = true;
         } catch (Throwable t) { libOk = false; libWhy = "missing"; }
