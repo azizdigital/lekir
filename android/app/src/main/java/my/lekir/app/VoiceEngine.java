@@ -66,7 +66,9 @@ class VoiceEngine {
                 boolean ms = lang == null || lang.startsWith("ms") || lang.startsWith("id");
                 String key = ms ? "ms" : ("en_female".equals(enVoice) ? "en_female" : "en_male");
                 OfflineTts tts = load(key);
-                List<String> parts = TextChunks.split(ms ? MalayText.prepare(text, msChars) : text);
+                /* pecah ayat DULU (model BM tiada tanda baca), kemudian sediakan setiap ayat; jeda pendek antara ayat */
+                List<String> parts = new ArrayList<>();
+                for (String p : TextChunks.split(text, !ms)) { String q = ms ? MalayText.prepare(p, msChars) : p; if (!q.trim().isEmpty()) parts.add(q); }
                 act.callJs("onTts", "start", id);
                 long frames = 0; int rateHz = tts.sampleRate();
                 for (String p : parts) {
@@ -75,6 +77,7 @@ class VoiceEngine {
                     GeneratedAudio a = tts.generate(p, 0, Math.max(0.6f, Math.min(1.6f, rate)));
                     if (stop || current != id) break;
                     frames += play(a.samples, a.sampleRate);
+                    if (ms) frames += play(new float[a.sampleRate / 6], a.sampleRate);   // jeda ~0.17 s
                     rateHz = a.sampleRate;
                 }
                 if (!stop && current == id) waitDone(frames, rateHz);
@@ -140,7 +143,7 @@ class VoiceEngine {
         File dir = new File(act.getFilesDir(), "voices/espeak-ng-data");
         File mark = new File(act.getFilesDir(), "voices/espeak.ver");
         try {
-            String ver = DATA_VER + "-" + BuildConfig.VERSION_CODE;
+            String ver = DATA_VER + "-" + act.getPackageManager().getPackageInfo(act.getPackageName(), 0).getLongVersionCode();
             boolean ok = mark.exists() && ver.equals(new String(java.nio.file.Files.readAllBytes(mark.toPath()), "UTF-8"));
             if (!ok) {
                 long t0 = System.currentTimeMillis();

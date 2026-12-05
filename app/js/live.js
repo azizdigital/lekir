@@ -36,7 +36,7 @@ registerProcessor('lekir-cap', Cap);`;
       ws.onopen = () => {
         const setup = {
           model: 'models/' + L.S.liveModel,
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: L.S.liveVoice || 'Puck' } } } },
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: L.persona ? L.persona.liveVoice() : (L.S.liveVoice || 'Charon') } } } },
           systemInstruction: { parts: [{ text: L.brain.systemPrompt('live') + (recent ? '\nRecent conversation:\n' + recent : '') + (opts.greeting ? '\nThe owner just called your name; greet briefly or answer.' : '') }] },
           tools: [{ functionDeclarations: L.tools.declarations() }, { googleSearch: {} }],
           inputAudioTranscription: {}, outputAudioTranscription: {}

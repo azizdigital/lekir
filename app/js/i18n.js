@@ -38,7 +38,8 @@
     'Mula rakam mesyuarat? Pastikan semua peserta tahu mesyuarat ini dirakam.': 'Start recording the meeting? Make sure everyone knows it is being recorded.', 'Dibatalkan': 'Cancelled',
     'Rakaman bermula; transkrip di PC.': 'Recording started; transcript on the PC.', 'Rakaman bermula; disimpan dalam phone sehingga PC bersambung.': 'Recording started; kept on the phone until the PC connects.',
     'Tiada kunci Gemini untuk terjemah online': 'No Gemini key for online translation', 'Terjemah offline perlukan APK Lekir': 'Offline translation needs the Lekir APK', 'APK sahaja': 'APK only',
-    'Kamera tidak tersedia': 'Camera unavailable', 'Gambar tidak diambil': 'No photo taken', 'Kamera belakang': 'Back camera', 'Kamera depan': 'Front camera', 'Tukar kamera': 'Switch camera', 'Ambil gambar': 'Take photo', 'Kamera': 'Camera',
+    'Kamera tidak tersedia': 'Camera unavailable', 'Persona': 'Persona', 'Lekir (asal)': 'Lekir (original)', 'Nama persona ini': 'This persona\'s name', 'Nama pilihan awak. Wake word kekal "Lekir".': 'Any name you like. The wake word stays "Lekir".',
+    'Suara mod biasa': 'Classic mode voice', 'Dalam Lekir (offline, BM + English)': 'Built into Lekir (offline, Malay + English)', 'Dalam Lekir (tiada dalam APK ini)': 'Built into Lekir (not in this APK)', 'Enjin Android (Google)': 'Android engine (Google)', 'Gambar tidak diambil': 'No photo taken', 'Kamera belakang': 'Back camera', 'Kamera depan': 'Front camera', 'Tukar kamera': 'Switch camera', 'Ambil gambar': 'Take photo', 'Kamera': 'Camera',
     'Halakan kamera, kemudian tekan butang bulat': 'Aim the camera, then tap the round button', 'Tunjuk benda tu, kemudian tekan butang bulat': 'Show me the thing, then tap the round button',
     'Halakan kamera ke tulisan, kemudian tekan butang bulat': 'Aim the camera at the text, then tap the round button', 'Okay, tak jadi ambil gambar.': 'Okay, no photo then.',
     'Okay, kamera belakang. Tanya "ini apa?" bila dah sedia.': 'Okay, back camera. Ask "what is this?" when you\'re ready.', 'Okay, kamera depan.': 'Okay, front camera.', 'Terjemah dari kamera perlukan internet': 'Camera translation needs internet', 'Fail azan disimpan': 'Azan file saved', 'Dipadam': 'Deleted',
@@ -118,6 +119,9 @@
 
   /* corak untuk teks yang ada nilai di dalamnya: [regex BM, ganti English] */
   const P = [
+    [/^(.+) · lelaki British, tenang & formal$/, (m, n) => `${n} · British male, calm & formal`],
+    [/^(.+) · perempuan, tegas & cekap$/, (m, n) => `${n} · female, firm & efficient`],
+    [/^Mod Live guna suara (.+?)\. Mod biasa guna suara offline (.+?) \+ Bahasa Melayu\.$/, (m, a, b) => `Live mode uses the voice ${a.replace('dengan loghat British', 'with a British accent').replace(', tegas', ', firm')}. Classic mode uses the offline ${b.replace('English British lelaki', 'British English male').replace('English British perempuan', 'British English female')} voice + Malay.`],
     [/^Hai! Saya (.+)\.$/, 'Hi! I am $1.'],
     [/^Muat turun model gagal: (.+)$/, 'Model download failed: $1'],
     [/^(.+) ayat$/, '$1 lines'],

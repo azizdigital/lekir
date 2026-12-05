@@ -6,6 +6,35 @@
   const LANG_TAG = { ms: 'ms-MY', en: 'en-US', zh: 'zh-CN', ta: 'ta-IN', ar: 'ar-SA' };
   L.langTag = (code) => LANG_TAG[code] || code;
 
+  /* ---------------- persona: gaya & suara asli ---------------- */
+  const PERSONAS = {
+    lekir: { voice: null, en: 'en_male', style: '' },
+    british: {
+      voice: 'Charon', en: 'en_male',
+      style: 'Speaking style: a calm, formal assistant with a refined British manner. Polite, precise and composed, with understated dry wit. In English use British spelling and phrasing. Keep it brief and never gushing.',
+      live: 'When you speak English, use a refined British (Received Pronunciation) accent and an unhurried, composed delivery.'
+    },
+    tactical: {
+      voice: 'Kore', en: 'en_female',
+      style: 'Speaking style: a sharp, efficient field assistant. Brisk, confident and direct; lead with the answer, like a short status report. No filler, no small talk unless the owner starts it.',
+      live: 'Use a crisp, confident and fast-paced delivery.'
+    }
+  };
+  L.persona = {
+    key: () => PERSONAS[L.S.persona] ? L.S.persona : 'lekir',
+    name() { const k = L.persona.key(); return k === 'british' ? (L.S.personaBritishName || 'British') : k === 'tactical' ? (L.S.personaTacticalName || 'Taktikal') : (L.S.botName || 'Lekir'); },
+    liveVoice() { return PERSONAS[L.persona.key()].voice || L.S.liveVoice || 'Charon'; },
+    enVoice() { return PERSONAS[L.persona.key()].en; },
+    prompt(mode) {
+      const k = L.persona.key(), p = PERSONAS[k]; if (k === 'lekir') return '';
+      return [`Active persona: "${L.persona.name()}" (you are still ${L.S.botName || 'Lekir'}; introduce yourself by the persona name only if asked).`, p.style, mode === 'live' ? p.live : ''].filter(Boolean).join('\n');
+    },
+    /* beritahu APK suara mana untuk mod biasa (offline BM + English) */
+    sync() { try { if (L.native && L.native.setVoice) L.native.setVoice(L.S.voiceEngine || 'lekir', L.persona.enVoice()); } catch (e) {} },
+    offlineReady() { try { return !!(L.native && L.native.offlineVoice && L.native.offlineVoice()); } catch (e) { return false; } }
+  };
+  L.persona.sync();
+
   /* ---------------- STT ---------------- */
   let rec = null, token = 0, cur = null, nativeFinal = '';
   const STT = L.stt = {

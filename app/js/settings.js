@@ -41,7 +41,11 @@
       <h3>Suara & Mod Live</h3>
       ${f.sel('mainMode', 'Cara utama bersembang', [['live', 'Mod Live (masa nyata)'], ['classic', 'Mod biasa (dengar → jawab)']])}
       ${f.text('liveModel', 'Model Live', 'Jika Mod Live gagal, cuba gemini-3.1-flash-live-preview.')}
-      ${f.sel('liveVoice', 'Suara Mod Live', VOICES)}
+      ${f.sel('persona', 'Persona', [['lekir', 'Lekir (asal)'], ['british', (L.S.personaBritishName || 'British') + ' · lelaki British, tenang & formal'], ['tactical', (L.S.personaTacticalName || 'Taktikal') + ' · perempuan, tegas & cekap']])}
+      ${L.S.persona === 'british' ? f.text('personaBritishName', 'Nama persona ini', 'Nama pilihan awak. Wake word kekal "Lekir".') : ''}
+      ${L.S.persona === 'tactical' ? f.text('personaTacticalName', 'Nama persona ini', 'Nama pilihan awak. Wake word kekal "Lekir".') : ''}
+      ${L.S.persona === 'lekir' ? f.sel('liveVoice', 'Suara Mod Live', VOICES) : `<p class="note">Mod Live guna suara ${L.S.persona === 'british' ? 'Charon dengan loghat British' : 'Kore, tegas'}. Mod biasa guna suara offline ${L.S.persona === 'british' ? 'English British lelaki' : 'English British perempuan'} + Bahasa Melayu.</p>`}
+      ${isApk ? f.sel('voiceEngine', 'Suara mod biasa', [['lekir', L.persona.offlineReady() ? 'Dalam Lekir (offline, BM + English)' : 'Dalam Lekir (tiada dalam APK ini)'], ['google', 'Enjin Android (Google)']]) : ''}
       ${f.num('liveIdleSec', 'Tutup sesi Live selepas senyap (saat)')}
       ${f.sel('micMode', 'Mikrofon', [['wake', 'Wake word (panggil nama)'], ['ptt', 'Tekan untuk cakap sahaja'], ['open', 'Dengar terus (tanpa nama)']])}
       ${f.sel('lang', 'Bahasa dengar (mod biasa)', [['ms-MY', 'Bahasa Melayu'], ['en-US', 'English'], ['zh-CN', '中文'], ['ta-IN', 'தமிழ்'], ['ar-SA', 'العربية']])}
@@ -98,6 +102,8 @@
     if (['look', 'lookByTime', 'eyeColor'].includes(k)) L.ui.applyLook();
     if (k === 'uiLang') { L.i18n.set(L.S.uiLang); render(); }
     if (k === 'meetModel') render();
+    if (k === 'persona' || k === 'voiceEngine') { L.persona.sync(); if (k === 'persona') { render(); if (L.live && L.live.active && L.live.active()) L.live.stop(); } }
+    if (k === 'personaBritishName' || k === 'personaTacticalName') L.persona.sync();
     if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.save(); L.weather.load(true); L.prayer.load(); }
     if (k === 'prayerZone') L.prayer.load();
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }

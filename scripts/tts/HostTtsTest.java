@@ -30,14 +30,19 @@ public class HostTtsTest {
         String v = a[0], out = a[1];
         Set<Character> tok = new HashSet<>();
         for (String line : Files.readAllLines(Paths.get(v + "/ms/tokens.txt"))) { if (line.isEmpty()) continue; if (line.startsWith(" ")) tok.add(' '); else tok.add(line.charAt(0)); }
-        String ms = MalayText.prepare("Assalamualaikum Aziz. Sekarang pukul 10.30 pagi, suhu 31°C. Harga minyak RM2.05 seliter.", tok);
-        System.out.println("teks BM: " + ms);
-        String[][] cases = { {"ms", ms}, {"en_male", "Good evening, Aziz. Lekir is online. All systems operational."}, {"en_female", "Copy that. Your next reminder is at three fifteen this afternoon."} };
+        String msRaw = "Assalamualaikum Aziz. Sekarang pukul 10.30 pagi, suhu 31°C di Kemaman. Harga minyak RM2.05 seliter.";
+        String[][] cases = { {"ms", msRaw}, {"en_male", "Good evening, Aziz. Lekir is online. All systems operational."}, {"en_female", "Copy that. Your next reminder is at three fifteen this afternoon."} };
         for (String[] c : cases) {
             OfflineTts t = make(v, c[0], !c[0].equals("ms"));
             long t0 = System.currentTimeMillis();
             StringBuilder all = new StringBuilder(); List<float[]> chunks = new ArrayList<>(); int rate = t.sampleRate(), n = 0;
-            for (String p : TextChunks.split(c[1])) { GeneratedAudio g = t.generate(p, 0, 1.0f); chunks.add(g.samples); n += g.samples.length; rate = g.sampleRate; }
+            boolean isMs = c[0].equals("ms");
+            for (String p : TextChunks.split(c[1], !isMs)) {
+                String q = isMs ? MalayText.prepare(p, tok) : p; if (q.trim().isEmpty()) continue;
+                if (isMs) System.out.println("  BM: " + q);
+                GeneratedAudio g = t.generate(q, 0, 1.0f); chunks.add(g.samples); n += g.samples.length; rate = g.sampleRate;
+                if (isMs) { chunks.add(new float[g.sampleRate / 6]); n += g.sampleRate / 6; }
+            }
             float[] s = new float[n]; int o = 0; for (float[] ch : chunks) { System.arraycopy(ch, 0, s, o, ch.length); o += ch.length; }
             if (n < rate) throw new AssertionError(c[0] + ": audio terlalu pendek");
             wav(out + "/jni-" + c[0] + ".wav", s, rate);

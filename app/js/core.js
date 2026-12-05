@@ -31,6 +31,9 @@
     mainMode: 'live',                      // live | classic
     liveModel: 'gemini-2.5-flash-native-audio-preview-12-2025',
     liveVoice: 'Charon',
+    persona: 'lekir',                      // lekir | british | tactical (gaya asli, bukan tiruan watak)
+    personaBritishName: 'British', personaTacticalName: 'Taktikal',
+    voiceEngine: 'lekir',                  // lekir = suara offline dalam APK | google = enjin TTS Android
     liveIdleSec: 25,
     geminiKey: '', groqKey: '', claudeKey: '',
     geminiModel: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile', claudeModel: 'claude-sonnet-5-5',
