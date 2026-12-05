@@ -12,3 +12,7 @@ hub/out/
 .DS_Store
 android/app/src/main/cpp/whisper.cpp/
 android/app/.cxx/
+
+# suara offline (diambil oleh CI)
+android/app/voices-assets/
+android/app/src/main/jniLibs/

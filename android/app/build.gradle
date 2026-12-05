@@ -3,6 +3,8 @@ plugins { id 'com.android.application' }
 def versionNameFromEnv = System.getenv('LEKIR_VERSION') ?: '1.0.0'
 def versionCodeFromEnv = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
 def hasWhisper = file('src/main/cpp/whisper.cpp/CMakeLists.txt').exists()
+/* suara offline (model sherpa-onnx) diletak oleh GitHub Actions dalam voices-assets/voices */
+def voicesDir = file('voices-assets')
 
 android {
     namespace 'my.lekir.app'
@@ -44,7 +46,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    sourceSets { main { assets.srcDirs = ["$buildDir/lekir-assets"] } }
+    sourceSets { main { assets.srcDirs = ["$buildDir/lekir-assets"] + (voicesDir.exists() ? [voicesDir] : []) } }
+    /* model suara dibaca terus dari APK: jangan mampatkan */
+    androidResources { noCompress 'onnx' }
 }
 
 /* Salin app web (../../app) ke dalam APK sebagai assets/www */

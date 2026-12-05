@@ -24,6 +24,21 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Cache model suara offline
+        uses: actions/cache@v4
+        with:
+          path: android/app/voices-assets
+          key: voices-${{ hashFiles('scripts/tts/fetch-voices.sh') }}
+      - name: Suara offline (sherpa-onnx + model BM & British)
+        run: |
+          V=1.13.8
+          curl -fsSL --retry 3 -o /tmp/so.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$V/sherpa-onnx-v$V-android.tar.bz2
+          mkdir -p /tmp/so && tar xjf /tmp/so.tar.bz2 -C /tmp/so
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp $(find /tmp/so -path '*arm64-v8a*' -name '*.so') android/app/src/main/jniLibs/arm64-v8a/
+          ls -la android/app/src/main/jniLibs/arm64-v8a
+          [ -f android/app/voices-assets/voices/ms/model.onnx ] || scripts/tts/fetch-voices.sh android/app/voices-assets/voices
+          du -sh android/app/voices-assets/voices/*
       - name: whisper.cpp (transkrip mesyuarat offline di phone)
         run: |
           git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp android/app/src/main/cpp/whisper.cpp
@@ -66,10 +81,18 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk Lekir.apk
           echo "Pustaka native dalam APK:"; unzip -l Lekir.apk | grep -E 'lib/arm64-v8a/.*\.so' || true
           unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/liblekirwhisper.so' || { echo "::error::liblekirwhisper.so tiada dalam APK"; exit 1; }
-          SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so | head -1)
-          for need in $(readelf -d "$SO" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
-            case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l Lekir.apk | grep -q "lib/arm64-v8a/$need" || { echo "::error::$need diperlukan tetapi tiada dalam APK"; exit 1; } ;; esac
+          LIBS=$(dirname "$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so | head -1)")
+          SO=$LIBS/liblekirwhisper.so
+          for lib in liblekirwhisper.so libsherpa-onnx-jni.so; do
+            for need in $(readelf -d "$LIBS/$lib" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+              case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l Lekir.apk | grep -q "lib/arm64-v8a/$need" || { echo "::error::$lib perlukan $need tetapi tiada dalam APK"; exit 1; } ;; esac
+            done
           done
+          for f in voices/ms/model.onnx voices/en_male/model.onnx voices/en_female/model.onnx voices/espeak-ng-data/phontab; do
+            unzip -lv Lekir.apk "assets/$f" | grep -q "assets/$f" || { echo "::error::$f tiada dalam APK"; exit 1; }
+          done
+          unzip -lv Lekir.apk 'assets/voices/*/model.onnx' | grep -E 'Stored|Defl' || true
+          ls -la Lekir.apk
           readelf -d "$SO" | grep -q 'libomp.so' && echo "OpenMP: ya (libomp.so dibungkus)" || { echo "::error::OpenMP tiada (transkrip akan sangat perlahan)"; exit 1; }
           readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep NEEDED || true
           SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | head -1)

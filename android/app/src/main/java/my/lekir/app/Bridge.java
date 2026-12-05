@@ -80,6 +80,8 @@ public class Bridge {
     @JavascriptInterface public void stopListening() { main.post(speech::stop); }
     @JavascriptInterface public void speak(int id, String text, String lang, double rate, double pitch) { main.post(() -> tts.speak(id, text, lang, (float) rate, (float) pitch)); }
     @JavascriptInterface public void stopSpeaking() { main.post(tts::stop); }
+    @JavascriptInterface public void setVoice(String engine, String enVoice) { tts.setVoice(engine, enVoice); }
+    @JavascriptInterface public boolean offlineVoice() { return tts.offlineAvailable(); }
 
     /* ---------- skrin & getaran ---------- */
     @JavascriptInterface public void setKeepAwake(boolean on) {

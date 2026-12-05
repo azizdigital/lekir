@@ -3,7 +3,7 @@ name: Ujian suara offline
 on:
   workflow_dispatch:
   push:
-    paths: ['scripts/tts/**', '.github/workflows/tts-test.yml']
+    paths: ['scripts/tts/**', '.github/workflows/tts-test.yml', 'android/app/src/main/java/com/k2fsa/**', 'android/app/src/main/java/my/lekir/app/MalayText.java', 'android/app/src/main/java/my/lekir/app/TextChunks.java']
 permissions:
   contents: read
 jobs:
@@ -20,13 +20,32 @@ jobs:
         run: |
           pip install -q sherpa-onnx==1.13.8 soundfile scipy numpy
           mkdir -p /tmp/out && python scripts/tts/test-voices.py /tmp/voices /tmp/out
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Kelas Java Lekir + JNI sherpa-onnx sebenar
+        run: |
+          V=1.13.8
+          curl -fsSL --retry 3 -o /tmp/jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$V/sherpa-onnx-v$V-linux-x64-jni.tar.bz2
+          mkdir -p /tmp/jni && tar xjf /tmp/jni.tar.bz2 -C /tmp/jni
+          LIB=$(dirname "$(find /tmp/jni -name 'libsherpa-onnx-jni.so' | head -1)"); echo "lib: $LIB"; ls "$LIB"
+          mkdir -p /tmp/cls
+          javac -d /tmp/cls android/app/src/main/java/com/k2fsa/sherpa/onnx/*.java android/app/src/main/java/my/lekir/app/MalayText.java android/app/src/main/java/my/lekir/app/TextChunks.java scripts/tts/HostTtsTest.java scripts/tts/stub/android/content/res/AssetManager.java
+          LD_LIBRARY_PATH=$LIB java -Djava.library.path=$LIB -cp /tmp/cls my.lekir.app.HostTtsTest /tmp/voices /tmp/out
+          python - <<'PY'
+          import soundfile as sf, numpy as np
+          from math import gcd
+          from scipy.signal import resample_poly
+          for n in ['ms', 'en_male', 'en_female']:
+              a, r = sf.read(f'/tmp/out/jni-{n}.wav'); g = gcd(16000, r)
+              sf.write(f'/tmp/out/jni-{n}-16k.wav', resample_poly(a, 16000 // g, r // g), 16000, subtype='PCM_16')
+          PY
       - name: Whisper semak kejelasan
         run: |
           git clone -q --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp /tmp/wcpp
           cmake -S /tmp/wcpp -B /tmp/wcpp/b -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build /tmp/wcpp/b -j4 --target whisper-cli > /dev/null
           curl -fsSL -o /tmp/base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
-          for f in /tmp/out/ms.wav /tmp/out/en_male.wav /tmp/out/en_female.wav; do
-            L=en; case "$f" in *ms.wav) L=ms;; esac
+          for f in /tmp/out/ms.wav /tmp/out/en_male.wav /tmp/out/en_female.wav /tmp/out/jni-ms.wav /tmp/out/jni-en_male.wav /tmp/out/jni-en_female.wav; do
+            L=en; case "$f" in *-ms.wav|*/ms.wav) L=ms;; esac
             echo "== $(basename "$f") ($L)"; /tmp/wcpp/b/bin/whisper-cli -m /tmp/base.bin -l $L -nt -np -f "${f%.wav}-16k.wav"
           done
       - uses: actions/upload-artifact@v4
@@ -36,3 +55,4 @@ jobs:
             /tmp/out/ms.wav
             /tmp/out/en_male.wav
             /tmp/out/en_female.wav
+            /tmp/out/jni-*.wav
