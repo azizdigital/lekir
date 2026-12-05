@@ -199,8 +199,22 @@ class Whisper extends EventEmitter {
     this.sessions.delete(id);
     return out;
   }
+  /* nama fail unik; mesyuarat yang sama (id sama, dihantar semula) guna nama asalnya */
+  fileBase(s) {
+    const idx = path.join(s.dir, '.lekir-ids.json');
+    let ids = {}; try { ids = JSON.parse(fs.readFileSync(idx, 'utf8')) || {}; } catch (e) {}
+    let name = ids[s.id];
+    if (!name) {
+      name = s.name;
+      for (let n = 2; fs.existsSync(path.join(s.dir, name + '.wav')) || fs.existsSync(path.join(s.dir, name + '.txt')); n++) name = `${s.name} (${n})`;
+      ids[s.id] = name;
+      const keys = Object.keys(ids); if (keys.length > 500) keys.slice(0, keys.length - 500).forEach(k => delete ids[k]);
+      try { fs.writeFileSync(idx, JSON.stringify(ids)); } catch (e) {}
+    }
+    return path.join(s.dir, name);
+  }
   async finish(s) {
-    const base = path.join(s.dir, s.name);
+    const base = this.fileBase(s);
     const pcm = fs.readFileSync(s.pcmFile);
     fs.writeFileSync(base + '.wav', Buffer.concat([wavHeader(pcm.length), pcm]));
     fs.unlink(s.pcmFile, () => {});

@@ -68,6 +68,8 @@ jobs:
           unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/liblekirwhisper.so' || { echo "::error::liblekirwhisper.so tiada dalam APK"; exit 1; }
           if unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/libomp.so'; then :; elif readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep -q 'libomp'; then echo "::error::liblekirwhisper.so perlukan libomp.so"; exit 1; fi
           readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep NEEDED || true
+          SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | head -1)
+          if [ -n "$SO" ]; then N=$(nm -D --defined-only "$SO" | grep -c 'Java_my_lekir_app_WhisperNative_' || true); echo "Fungsi JNI dieksport: $N"; [ "$N" -ge 5 ] || { echo "::error::fungsi JNI whisper tidak dieksport"; exit 1; }; fi
 
       - uses: actions/upload-artifact@v4
         with:

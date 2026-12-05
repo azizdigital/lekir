@@ -1,0 +1,35 @@
+name: Ujian whisper (JNI)
+# Uji pembungkus JNI transkrip offline (lekir_whisper.c) dengan model sebenar pada Linux.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/app/src/main/cpp/**'
+      - 'android/app/src/main/java/my/lekir/app/WhisperNative.java'
+      - 'scripts/whisper-jni-test/**'
+      - '.github/workflows/whisper-jni.yml'
+permissions:
+  contents: read
+jobs:
+  jni:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: whisper.cpp + model base
+        run: |
+          git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp android/app/src/main/cpp/whisper.cpp
+          curl -fsSL --retry 3 -o /tmp/ggml-base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+          ls -la /tmp/ggml-base.bin
+      - name: Bina pustaka hos
+        run: |
+          cmake -S scripts/whisper-jni-test -B /tmp/wjt -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/wjt -j4
+          nm -D --defined-only /tmp/wjt/liblekirwhisper.so | grep Java_my_lekir_app_WhisperNative_
+      - name: Jalankan ujian
+        run: |
+          mkdir -p /tmp/cls
+          javac -d /tmp/cls android/app/src/main/java/my/lekir/app/WhisperNative.java scripts/whisper-jni-test/my/lekir/app/WhisperHostTest.java
+          java -cp /tmp/cls my.lekir.app.WhisperHostTest /tmp/wjt/liblekirwhisper.so /tmp/ggml-base.bin android/app/src/main/cpp/whisper.cpp/samples/jfk.wav

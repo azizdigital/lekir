@@ -1,0 +1,17 @@
+# Lekir · ujian hos untuk pembungkus JNI whisper (lekir_whisper.c) — dijalankan di CI (Linux x86_64).
+# Sama kod C seperti dalam APK; hanya seni bina CPU berbeza.
+cmake_minimum_required(VERSION 3.22)
+project(lekirwhisper_host C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(WHISPER ${CMAKE_CURRENT_SOURCE_DIR}/../../android/app/src/main/cpp/whisper.cpp CACHE PATH "")
+set(GGML_NATIVE ON CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+find_package(JNI REQUIRED)
+add_subdirectory(${WHISPER}/ggml ggml)
+add_library(lekirwhisper SHARED ${WHISPER}/src/whisper.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../../android/app/src/main/cpp/lekir_whisper.c)
+target_include_directories(lekirwhisper PRIVATE ${WHISPER}/include ${WHISPER}/src ${JNI_INCLUDE_DIRS})
+target_link_libraries(lekirwhisper PRIVATE ggml)
+target_compile_definitions(lekirwhisper PUBLIC GGML_USE_CPU)
+target_compile_definitions(lekirwhisper PRIVATE WHISPER_VERSION="host-test")

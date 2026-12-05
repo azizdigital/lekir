@@ -82,6 +82,14 @@ const assert = require('assert');
   const sv = await A.wait(m => m.t === 'recSaved' && m.id === 'm2', 6000);
   assert.ok(/Offline Meeting\.txt$/.test(sv.file)); const txt = fs.readFileSync(sv.file, 'utf8'); assert.ok(txt.includes('Item pertama bajet')); assert.ok(sv.file.includes('2026-12-04'));
   assert.strictEqual(fs.statSync(sv.file.replace(/\.txt$/, '.wav')).size, 44 + 16000 * 2 * 10);
+  // mesyuarat lain, nama & minit sama -> fail baharu, bukan tindih; id sama dihantar semula -> fail sama
+  for (const [mid, expect] of [['m4', ' (2)'], ['m2', '']]) {
+    A.send({ t: 'rec', op: 'start', id: mid, title: 'Offline Meeting', upload: true, startedAt: Date.UTC(2026, 11, 4, 2, 0) });
+    A.send({ t: 'rec', op: 'chunk', id: mid, seq: 0, data: five }); await A.wait(m => m.t === 'recAck' && m.id === mid);
+    A.send({ t: 'rec', op: 'stop', id: mid, segments: [{ start: 0, end: 2, text: 'Ujian ' + mid }] });
+    const r = await A.wait(m => m.t === 'recSaved' && m.id === mid, 6000);
+    assert.strictEqual(r.file, sv.file.replace(/\.txt$/, expect + '.txt'), mid);
+  }
   console.log('✓ muat naik offline: pengakuan, susunan, transkrip phone disimpan, recSaved ->', require('path').basename(sv.file));
   // buang rakaman separuh
   A.send({ t: 'rec', op: 'start', id: 'm3', title: 'Separuh' }); A.send({ t: 'rec', op: 'chunk', id: 'm3', seq: 0, data: five });
