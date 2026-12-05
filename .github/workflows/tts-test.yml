@@ -30,7 +30,9 @@ jobs:
             echo "== $(basename "$f") ($L)"; /tmp/wcpp/b/bin/whisper-cli -m /tmp/base.bin -l $L -nt -np -f "${f%.wav}-16k.wav"
           done
       - uses: actions/upload-artifact@v4
-        with: { name: contoh-suara, path: |
+        with:
+          name: contoh-suara
+          path: |
             /tmp/out/ms.wav
             /tmp/out/en_male.wav
-            /tmp/out/en_female.wav }
+            /tmp/out/en_female.wav
