@@ -73,6 +73,9 @@ JNIEXPORT jbyteArray JNICALL Java_my_lekir_app_WhisperNative_transcribe(
 
     g_abort = 0;
     int rc = whisper_full(ctx, pr, data, n);
+#ifdef LEKIR_TIMINGS
+    whisper_print_timings(ctx); whisper_reset_timings(ctx);
+#endif
     (*env)->ReleaseFloatArrayElements(env, audio, data, JNI_ABORT);
 
     size_t cap = 4096, len = 0;
