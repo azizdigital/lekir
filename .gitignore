@@ -1,0 +1,12 @@
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+app/vendor/mediapipe/
+hub/dist/
+hub/out/
+*.jks
+*.keystore
+.env
+.DS_Store

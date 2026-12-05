@@ -1,0 +1,214 @@
+package my.lekir.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Lekir: satu WebView skrin penuh yang memuatkan app web dari dalam APK, ditambah bridge native. */
+public class MainActivity extends Activity {
+    static volatile MainActivity current;
+    static volatile boolean inForeground = false;
+
+    WebView web;
+    Bridge bridge;
+    private PermissionRequest pendingWebPermission;
+    private ValueCallback<Uri[]> fileCallback;
+    private String pendingAlarmId;
+    private boolean pageLoaded = false;
+    private static final int REQ_PERMS = 41, REQ_FILE = 42;
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        current = this;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        immersive();
+
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF000000);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loader.shouldInterceptRequest(request.getUrl());
+            }
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if ("appassets.androidplatform.net".equals(u.getHost())) return false;
+                if (request.isForMainFrame()) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+                    return true;
+                }
+                return false;
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
+                if (pendingAlarmId != null) { callJs("onAlarm", pendingAlarmId); pendingAlarmId = null; }
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    if (hasPerm(Manifest.permission.RECORD_AUDIO) && hasPerm(Manifest.permission.CAMERA)) request.grant(request.getResources());
+                    else { pendingWebPermission = request; askPermissions(); }
+                });
+            }
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                try { startActivityForResult(params.createIntent(), REQ_FILE); }
+                catch (Exception e) { fileCallback = null; return false; }
+                return true;
+            }
+        });
+
+        bridge = new Bridge(this);
+        web.addJavascriptInterface(bridge, "AndroidBridge");
+        askPermissions();
+        handleIntent(getIntent());
+        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+    }
+
+    /* ---------- kebenaran ---------- */
+    boolean hasPerm(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    void askPermissions() {
+        List<String> need = new ArrayList<>();
+        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
+        if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
+        if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_PERMS);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (pendingWebPermission != null) {
+            List<String> ok = new ArrayList<>();
+            for (String r : pendingWebPermission.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && hasPerm(Manifest.permission.RECORD_AUDIO)) ok.add(r);
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && hasPerm(Manifest.permission.CAMERA)) ok.add(r);
+            }
+            if (ok.isEmpty()) pendingWebPermission.deny(); else pendingWebPermission.grant(ok.toArray(new String[0]));
+            pendingWebPermission = null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE && fileCallback != null) {
+            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            fileCallback = null;
+        }
+    }
+
+    /* ---------- alarm dari notifikasi ---------- */
+    @Override
+    protected void onNewIntent(Intent intent) { super.onNewIntent(intent); handleIntent(intent); }
+
+    void handleIntent(Intent intent) {
+        if (intent == null) return;
+        String id = intent.getStringExtra("alarmId");
+        if (id == null) return;
+        if (pageLoaded) callJs("onAlarm", id); else pendingAlarmId = id;
+    }
+
+    /* ---------- panggil JS: LekirNative.<fn>(args...) ---------- */
+    void callJs(String fn, Object... args) {
+        StringBuilder sb = new StringBuilder("window.LekirNative&&LekirNative.").append(fn).append("&&LekirNative.").append(fn).append("(");
+        for (int i = 0; i < args.length; i++) {
+            if (i > 0) sb.append(',');
+            Object a = args[i];
+            if (a == null) sb.append("null");
+            else if (a instanceof Number || a instanceof Boolean) sb.append(a.toString());
+            else sb.append(JSONObject.quote(a.toString()));
+        }
+        sb.append(");");
+        final String js = sb.toString();
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+    }
+
+    /* ---------- skrin ---------- */
+    void immersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive(); }
+
+    @Override
+    protected void onResume() { super.onResume(); inForeground = true; current = this; web.onResume(); callJs("onResume"); }
+
+    @Override
+    protected void onPause() { inForeground = false; callJs("onPause"); super.onPause(); }
+
+    @Override
+    protected void onDestroy() {
+        if (bridge != null) bridge.shutdown();
+        if (current == this) current = null;
+        super.onDestroy();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("(window.LekirNative&&LekirNative.onBack)?LekirNative.onBack():false", v -> {
+            if (!"true".equals(v)) moveTaskToBack(true);
+        });
+    }
+}

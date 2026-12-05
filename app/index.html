@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@300;500&family=Rajdhani:wght@400;600&family=Silkscreen&family=VT323&display=swap">
+<link rel="stylesheet" href="css/lekir.css">
+<title>Lekir</title>
+</head>
+<body data-look="minimal">
+<canvas id="face" aria-label="Muka Lekir"></canvas>
+
+<!-- bar status -->
+<div id="statusbar">
+  <div id="modeChip"><span id="dot"></span><span id="modeText"></span></div>
+  <div id="statusRight"><span id="hubChip" hidden></span><span id="clockSmall"></span></div>
+</div>
+
+<!-- sari kata -->
+<div id="bubble"><div id="userText"></div><div id="botText"></div></div>
+
+<!-- jam / solat / cuaca bila idle -->
+<section id="clockPanel" class="panel-screen" aria-label="Jam dan solat">
+  <div class="clock-main">
+    <div id="bigClock">--:--</div>
+    <div id="bigDate"></div>
+    <div id="weatherLine"></div>
+    <div id="pomoBox" hidden><div id="pomoPhase"></div><div id="pomoTime"></div><div class="pomo-bar"><div id="pomoFill"></div></div></div>
+    <div id="nextItems"></div>
+  </div>
+  <div class="clock-side card">
+    <div class="card-head"><span id="zoneLabel">Waktu solat</span><span>JAKIM</span></div>
+    <div id="nextPrayer" class="next-prayer"></div>
+    <div id="prayerRows"></div>
+  </div>
+</section>
+
+<!-- kawalan sisi -->
+<nav id="controls" aria-label="Kawalan">
+  <button class="ctl" id="btnTalk" aria-label="Cakap"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button class="ctl" id="btnCam" aria-label="Kamera live" hidden><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button>
+  <button class="ctl" id="btnType" aria-label="Taip"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></button>
+  <button class="ctl" id="btnDeck" aria-label="Deck"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+  <button class="ctl" id="btnMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+</nav>
+
+<!-- menu -->
+<div id="menu" class="sheet-small" hidden>
+  <button data-go="clock">Jam &amp; solat</button>
+  <button data-go="translate">Terjemah</button>
+  <button data-go="apps">App saya</button>
+  <button data-go="meeting">Mesyuarat</button>
+  <button data-go="memory">Ingatan</button>
+  <button data-go="settings">Settings</button>
+</div>
+
+<form id="typebar" autocomplete="off"><input id="typeInput" type="text" placeholder="Taip mesej..." enterkeyhint="send"><button class="ctl" type="submit" aria-label="Hantar"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></form>
+
+<!-- skrin penuh -->
+<section id="scr-deck" class="screen" aria-label="Deck">
+  <header class="scr-head"><button class="back" aria-label="Kembali">‹</button><h2>Deck</h2><div id="deckTabs" class="tabs"></div><span class="hint" id="deckHint"></span></header>
+  <div id="deckGrid" class="deck-grid"></div>
+</section>
+
+<section id="scr-translate" class="screen" aria-label="Terjemah">
+  <header class="scr-head"><button class="back" aria-label="Kembali">‹</button><h2>Terjemah</h2><span class="hint" id="trMode"></span></header>
+  <div class="tr-langs">
+    <select id="trFrom" aria-label="Dari"></select>
+    <button class="ctl" id="trSwap" aria-label="Tukar arah"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></button>
+    <select id="trTo" aria-label="Ke"></select>
+  </div>
+  <div id="trLog" class="tr-log"></div>
+  <div class="tr-actions">
+    <button class="ctl big" id="trTalkA" aria-label="Saya cakap"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="ctl big alt" id="trTalkB" aria-label="Orang lain cakap"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="ctl" id="trCam" aria-label="Terjemah dari kamera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button>
+  </div>
+  <div class="tr-labels"><span id="trLabelA"></span><span id="trLabelB"></span></div>
+</section>
+
+<section id="scr-apps" class="screen" aria-label="App saya">
+  <header class="scr-head"><button class="back" aria-label="Kembali">‹</button><h2>App saya</h2></header>
+  <div id="appList" class="app-list"></div>
+</section>
+<div id="appViewer" hidden><div class="viewer-bar"><span id="appTitle"></span><button id="appClose" class="ctl" aria-label="Tutup app">✕</button></div><iframe id="appFrame" title="App" referrerpolicy="no-referrer"></iframe></div>
+<div id="audioBar" hidden><span id="audioTitle"></span><button id="audioStop" class="ctl" aria-label="Henti audio">■</button></div>
+
+<section id="scr-meeting" class="screen" aria-label="Mesyuarat">
+  <header class="scr-head"><button class="back" aria-label="Kembali">‹</button><h2>Mesyuarat</h2><span class="hint" id="meetHint"></span></header>
+  <div class="meet-top"><button id="meetBtn" class="pill-btn">Mula rakam</button><span id="meetTime"></span></div>
+  <div id="meetLog" class="meet-log"></div>
+</section>
+
+<section id="scr-memory" class="screen" aria-label="Ingatan">
+  <header class="scr-head"><button class="back" aria-label="Kembali">‹</button><h2>Ingatan Lekir</h2></header>
+  <form id="memForm" class="row-inline"><input id="memInput" type="text" placeholder="Tambah fakta, contoh: Saya suka kopi tanpa gula"><label class="chk"><input type="checkbox" id="memSecret"> Rahsia</label><button class="pill-btn" type="submit">Simpan</button></form>
+  <p class="note">Fakta "rahsia" kekal dalam phone dan tidak dihantar kepada AI.</p>
+  <div id="memList" class="mem-list"></div>
+</section>
+
+<section id="scr-settings" class="screen" aria-label="Settings">
+  <header class="scr-head"><button class="back" aria-label="Kembali">‹</button><h2>Settings</h2></header>
+  <div id="settingsBody" class="settings"></div>
+</section>
+
+<!-- dialog, alarm, toast, QR, setup -->
+<div id="confirm" hidden role="dialog" aria-modal="true"><div class="dlg"><p id="confirmText"></p><p class="note">Jawab "ya" atau "tak", atau tunjuk ibu jari.</p><div class="dlg-btns"><button id="confirmNo" class="pill-btn ghost">Tak</button><button id="confirmYes" class="pill-btn">Ya</button></div></div></div>
+<div id="alarm" hidden role="alertdialog"><div id="alarmTitle"></div><div id="alarmText"></div><button id="alarmStop" class="pill-btn big">Tekan untuk henti</button><button id="alarmSnooze" class="pill-btn ghost">Tunda 5 minit</button></div>
+<div id="toast" role="status"></div>
+<div id="qrScan" aria-label="Imbas QR"><video id="qrVideo" playsinline muted></video><div class="qr-frame"></div><p>Halakan kamera ke QR di Lekir Hub (PC)</p><button id="qrCancel" class="pill-btn ghost">Batal</button></div>
+<div id="setup" hidden></div>
+<div id="start"><div class="start-btn" id="startLabel">Tekan untuk bangunkan Lekir</div><div class="start-sub">Lekir perlukan mikrofon dan kamera.</div></div>
+<div id="dim"></div>
+<video id="cam" playsinline muted autoplay hidden></video>
+
+<script src="vendor/jsQR.js"></script>
+<script src="js/apps-data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/face.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/prayer.js"></script>
+<script src="js/link.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/live.js"></script>
+<script src="js/deck.js"></script>
+<script src="js/meeting.js"></script>
+<script src="js/translate.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

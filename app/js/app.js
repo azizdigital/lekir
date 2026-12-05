@@ -1,0 +1,293 @@
+/* Lekir · aliran utama: wake word, Mod Live / mod biasa, sentuhan, isyarat, alarm, solat, mesej dari Hub. */
+(function () {
+  'use strict';
+  const L = window.L, $ = L.$, U = L.ui, F = L.face;
+  let started = false, mode = 'off', lastActivity = Date.now(), sleeping = false, followUp = false, busy = false, wakeTimer = 0, recErrors = 0, wakeHeard = false;
+  const paused = new Set();
+
+  F.base = () => mode === 'listen' || (mode === 'live' && L.live.state() === 'listening') ? 'listening'
+    : mode === 'think' || L.live.state() === 'thinking' ? 'thinking' : sleeping ? 'sleep' : 'neutral';
+
+  const A = L.app = {
+    mode: () => mode,
+    pauseListening(reason) { paused.add(reason); L.stt.stop(); if (mode === 'listen') mode = 'idle'; refreshStatus(); },
+    resumeListening(reason) { paused.delete(reason); scheduleWake(); },
+    ask: (text, source) => handleInput(text, source || 'typed')
+  };
+
+  function activity() {
+    lastActivity = Date.now();
+    if (F.hudMode && U.screen() === 'home' && $('setup').hidden) U.setHud(false);
+    if (sleeping) { sleeping = false; F.setEmotion('sleepy', 1200); }
+    setDim(0);
+  }
+  function setDim(level) {
+    const d = $('dim'); d.classList.toggle('on', level === 1); d.classList.toggle('off', level === 2);
+    if (L.native && L.native.setBrightness) try { L.native.setBrightness(level === 2 ? 0.01 : level === 1 ? 0.15 : -1); } catch (e) {}
+  }
+  function refreshStatus() {
+    const live = mode === 'live';
+    if (live) {
+      const st = L.live.state();
+      U.status(st === 'speaking' ? 'talk' : st === 'thinking' ? 'think' : 'listen', `Mod Live · ${st === 'speaking' ? 'bercakap' : st === 'thinking' ? 'berfikir' : st === 'connecting' ? 'menyambung' : 'mendengar'}`, true);
+    } else if (mode === 'listen') U.status('listen', 'Mendengar…');
+    else if (mode === 'think') U.status('think', 'Berfikir…');
+    else if (mode === 'talk') U.status('talk', '');
+    else if (L.S.micMode === 'wake' && !paused.size && L.stt.available) U.status('wake', `Panggil “${L.S.botName}”`);
+    else U.status('', paused.has('meeting') ? 'Merakam mesyuarat' : '');
+    $('btnTalk').classList.toggle('rec', mode === 'listen' || mode === 'live');
+    $('btnCam').hidden = mode !== 'live';
+  }
+
+  /* ---------------- wake word (mod biasa & pencetus Mod Live) ---------------- */
+  function canListen() {
+    return started && mode === 'idle' && !paused.size && U.screen() === 'home' && $('appViewer').hidden && $('setup').hidden && !U.alarmOn() && !document.hidden && L.stt.available;
+  }
+  function scheduleWake() {
+    clearTimeout(wakeTimer); refreshStatus();
+    if (!canListen()) return;
+    if (L.S.micMode === 'ptt') return;
+    if (L.S.micMode === 'open') {
+      if (L.S.mainMode === 'live' && L.live.available()) { wakeTimer = setTimeout(() => canListen() && startConversation(''), 600); return; }
+      wakeTimer = setTimeout(() => canListen() && listenCommand(false), 400); return;
+    }
+    wakeTimer = setTimeout(() => {
+      if (!canListen()) return;
+      wakeHeard = false;
+      L.stt.start({
+        lang: L.S.lang, purpose: 'wake',
+        onPartial: (t) => { if (!wakeHeard && L.wake.find(t) >= 0) { wakeHeard = true; activity(); L.sound.chirp('wake'); F.setEmotion('surprised', 700); U.status('listen', 'Ya?'); } },
+        onError: (e) => { if (e === 'not-allowed' || e === 'service-not-allowed') { U.toast('Mikrofon tidak dibenarkan'); paused.add('mic'); } else if (e !== 'no-speech' && e !== 'aborted') recErrors++; },
+        onEnd: (t) => {
+          const idx = t ? L.wake.find(t) : -1;
+          if (idx >= 0 || wakeHeard) { recErrors = 0; onWake(idx >= 0 ? L.wake.rest(t, idx) : ''); }
+          else { wakeTimer = setTimeout(scheduleWake, Math.min(300 + recErrors * 1000, 8000)); }
+        }
+      });
+    }, 250);
+  }
+  async function onWake(rest) {
+    if (!(await L.link.claimWake())) { scheduleWake(); return; }
+    startConversation(rest);
+  }
+
+  /* ---------------- mulakan perbualan ---------------- */
+  async function startConversation(firstText) {
+    activity(); L.stt.stop(); clearTimeout(wakeTimer);
+    const brief = L.tasks.briefIfNeeded();
+    if (brief) { mode = 'talk'; refreshStatus(); F.setEmotion('happy', 4000); U.bubble('', brief); await L.tts.speak(brief); U.bubble(null, null, 3000); }
+    if (L.S.mainMode === 'live' && L.live.available()) {
+      mode = 'live'; refreshStatus(); U.bubble(firstText || '', '');
+      await L.live.start({ firstText: firstText && firstText.split(' ').length >= 2 ? firstText : '', greeting: !firstText });
+      return;
+    }
+    if (firstText && firstText.split(' ').length >= 2) return handleInput(firstText, 'voice');
+    listenCommand(true);
+  }
+  function listenCommand(ack) {
+    if (!L.stt.available) { U.toast('Pengecaman suara tiada; guna papan kekunci'); openType(); return; }
+    activity(); L.tts.stop(); mode = 'listen'; refreshStatus();
+    if (ack) L.sound.chirp('wake');
+    U.bubble('', '');
+    L.stt.start({
+      lang: L.S.lang, purpose: 'command',
+      onPartial: (t) => { activity(); U.bubble(t, ''); if (U.confirmOpen()) checkYesNo(t); },
+      onError: () => {},
+      onEnd: (t) => {
+        if (U.confirmOpen() && t && checkYesNo(t)) { mode = 'idle'; scheduleWake(); return; }
+        if (t) { handleInput(t, 'voice'); return; }
+        if (!followUp && L.S.micMode !== 'open') { F.setEmotion('confused', 1400); U.bubble('', 'Tak dengar la… cuba lagi?', 2200); }
+        followUp = false; mode = 'idle'; scheduleWake();
+      }
+    });
+  }
+  function checkYesNo(t) {
+    const n = L.normalize(t);
+    if (/\b(ya|yes|boleh|ok|okay|setuju|betul|teruskan|hantar)\b/.test(n)) { U.answerConfirm(true); return true; }
+    if (/\b(tak|tidak|no|jangan|batal|cancel)\b/.test(n)) { U.answerConfirm(false); return true; }
+    return false;
+  }
+
+  /* ---------------- mod biasa: soal → jawab ---------------- */
+  async function handleInput(text, source) {
+    text = (text || '').trim(); if (!text || busy) return;
+    if (mode === 'live') { L.live.sendText(text); U.bubble(text, ''); return; }
+    busy = true; activity(); L.stt.stop(); L.tts.stop();
+    mode = 'think'; F.thinkingDots = true; refreshStatus(); U.bubble(text, '');
+    let reply;
+    const slow = setTimeout(() => { if (mode === 'think') L.tts.speak(['Kejap ya…', 'Sekejap, saya cari…', 'Hmm, biar saya fikir…'][Math.floor(Math.random() * 3)]); }, 2500);
+    try { reply = await L.brain.ask(text); } finally { clearTimeout(slow); busy = false; F.thinkingDots = false; }
+    L.tts.stop();
+    mode = 'talk'; refreshStatus();
+    F.setEmotion(reply.emotion || 'neutral', 60000);
+    if (reply.error) L.sound.chirp('error');
+    if (!reply.silent) {
+      U.bubble(text, reply.text);
+      if (source === 'voice' || L.S.speakTyped) await L.tts.speak(reply.text);
+      else await L.sleep(Math.min(9000, 1500 + reply.text.length * 45));
+    }
+    F.setEmotion(reply.emotion || 'neutral', 1800); U.bubble(null, null, 5000); activity();
+    if (mode !== 'talk') return;
+    mode = 'idle';
+    if (source === 'voice' && L.S.followUp && !reply.silent) { followUp = true; listenCommand(false); } else scheduleWake();
+  }
+
+  /* ---------------- Mod Live: acara ---------------- */
+  L.on('live', (st) => {
+    if (st === 'closed') { if (mode === 'live') { mode = 'idle'; U.bubble(null, null, 3000); } scheduleWake(); }
+    else if (mode !== 'live') mode = 'live';
+    refreshStatus(); activity();
+  });
+  L.on('liveHeard', (t) => { U.bubble(t, ''); if (U.confirmOpen()) checkYesNo(t); activity(); });
+  L.on('liveSaid', (t, u) => { U.bubble(u || null, t); activity(); });
+  L.on('liveTurn', (u, b, emo) => { F.setEmotion(emo, 2500); });
+  L.on('liveVideo', (on) => $('btnCam').classList.toggle('on', on));
+  L.on('liveError', (kind) => {
+    const msg = { nokey: 'Masukkan kunci Gemini dalam Settings untuk Mod Live.', quota: 'Had percuma Mod Live dah habis. Saya guna mod biasa dulu.', key: 'Kunci Gemini ditolak untuk Mod Live.', model: 'Model Live tidak tersedia. Tukar model dalam Settings.', mic: 'Mikrofon tidak dibenarkan.', connect: 'Mod Live tak dapat disambung. Saya guna mod biasa.' }[kind] || 'Mod Live terputus.';
+    U.toast(msg, 5000); F.setEmotion('sad', 2000);
+    mode = 'idle'; refreshStatus();
+    if (['quota', 'connect', 'model'].includes(kind) && L.S.geminiKey) { setTimeout(() => listenCommand(true), 600); } else scheduleWake();
+  });
+
+  /* ---------------- sentuhan ---------------- */
+  let pressTimer = 0, longPressed = false, taps = [], downX = 0, downY = 0;
+  const face = $('face');
+  face.addEventListener('pointerdown', (e) => {
+    if (!started) return; downX = e.clientX; downY = e.clientY; longPressed = false; clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { longPressed = true; L.sound.chirp('tap'); $('menu').hidden = false; U.showControls(); }, 650);
+  });
+  face.addEventListener('pointerup', (e) => {
+    if (!started) return; clearTimeout(pressTimer); if (longPressed) return;
+    const dx = e.clientX - downX, dy = e.clientY - downY;
+    const wasSleep = sleeping, wasHud = F.hudMode; activity(); U.showControls(); $('menu').hidden = true;
+    if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) { dy < 0 ? U.setHud(true) : U.setHud(false); lastActivity = dy < 0 ? 0 : Date.now(); return; }
+    if (Math.abs(dx) > 80) { U.show(dx < 0 ? 'deck' : 'translate'); return; }
+    if (wasSleep) { L.sound.chirp('wake'); return; }
+    if (wasHud) return;
+    if (mode === 'live' && L.live.state() === 'speaking') { L.live.interruptPlayback(); return; }
+    if (mode === 'talk') { L.tts.stop(); return; }
+    const now = performance.now(); taps = taps.filter(t => now - t < 1500); taps.push(now);
+    if (taps.length >= 6) { taps = []; L.sound.chirp('annoyed'); F.setEmotion('dizzy', 2200); U.bubble('', ['Eh, geli la!', 'Pening saya!', 'Okay okay, saya bangun!'][Math.floor(Math.random() * 3)], 2200); }
+    else if (taps.length >= 4) { L.sound.chirp('annoyed'); F.setEmotion('annoyed', 1300); }
+    else { const p = [['happy', 'giggle'], ['laugh', 'giggle'], ['love', 'love'], ['wink', 'tap'], ['surprised', 'surprise'], ['shy', 'tap']][Math.floor(Math.random() * 6)]; L.sound.chirp(p[1]); F.setEmotion(p[0], 1600); }
+  });
+
+  /* ---------------- butang ---------------- */
+  $('btnTalk').addEventListener('click', () => {
+    U.showControls();
+    if (mode === 'live') { L.live.stop(); return; }
+    if (mode === 'listen') { L.stt.stop(); mode = 'idle'; scheduleWake(); return; }
+    if (mode === 'talk') { L.tts.stop(); return; }
+    if (mode === 'think') return;
+    followUp = false; startConversation('');
+  });
+  $('btnCam').addEventListener('click', () => L.live.toggleVideo());
+  function openType() { paused.add('typing'); L.stt.stop(); $('typebar').classList.add('on'); setTimeout(() => $('typeInput').focus(), 50); }
+  function closeType() { $('typebar').classList.remove('on'); $('typeInput').blur(); paused.delete('typing'); scheduleWake(); }
+  $('btnType').addEventListener('click', openType);
+  $('btnDeck').addEventListener('click', () => U.show('deck'));
+  $('btnMenu').addEventListener('click', () => { $('menu').hidden = !$('menu').hidden; U.showControls(); });
+  $('typebar').addEventListener('submit', (e) => { e.preventDefault(); const v = $('typeInput').value.trim(); $('typeInput').value = ''; closeType(); if (v) handleInput(v, 'typed'); });
+  $('typeInput').addEventListener('blur', () => setTimeout(() => { if ($('typebar').classList.contains('on') && document.activeElement !== $('typeInput')) closeType(); }, 200));
+  L.on('screen', (s) => { if (s === 'home') scheduleWake(); else { L.stt.stop(); if (mode === 'listen') mode = 'idle'; } });
+  $('appClose').addEventListener('click', () => setTimeout(scheduleWake, 100));
+
+  /* ---------------- isyarat tangan ---------------- */
+  L.on('gesture', (g) => {
+    if (!started) return;
+    if (U.confirmOpen()) { if (g === 'Thumb_Up') U.answerConfirm(true); if (g === 'Thumb_Down') U.answerConfirm(false); return; }
+    if (U.alarmOn() && g === 'Open_Palm') { U.stopAlarm(false); return; }
+    if (g === 'Open_Palm') {
+      if (mode === 'live' && L.live.state() === 'speaking') { L.live.interruptPlayback(); return; }
+      if (mode === 'talk') { L.tts.stop(); return; }
+      if (L.sound.playing()) { L.sound.stopAudio(); $('audioBar').hidden = true; A.resumeListening('audio'); return; }
+      if (mode === 'idle' && U.screen() === 'home') { L.sound.chirp('wake'); F.setEmotion('surprised', 700); startConversation(''); }
+    } else if (g === 'ILoveYou') { F.setEmotion('love', 2500); L.sound.chirp('love'); }
+    else if (g === 'Victory') { F.setEmotion('wink', 1500); }
+  });
+  L.on('faceReturn', () => { if (mode === 'idle' && !sleeping) { F.setEmotion('happy', 1800); L.sound.chirp('love'); } });
+  L.on('faceClose', () => { if (mode === 'idle') { F.setEmotion('surprised', 1200); L.sound.chirp('surprise'); } });
+
+  /* ---------------- alarm, reminder, solat, Pomodoro ---------------- */
+  async function announce(text, emotion = 'excited') {
+    const wasLive = mode === 'live'; if (wasLive) L.live.stop();
+    L.stt.stop(); activity(); F.setEmotion(emotion, 4000); U.bubble('', text);
+    mode = 'talk'; refreshStatus(); await L.tts.speak(text); U.bubble(null, null, 6000);
+    mode = 'idle'; scheduleWake();
+  }
+  L.on('fire', (it) => {
+    if (it.kind === 'reminder') { L.sound.chirp('chime'); setTimeout(() => announce(`Peringatan${L.S.userName ? ' ' + L.S.userName : ''}: ${it.text}`), 1400); }
+    else { U.alarm(it); F.setEmotion('excited', 5000); }
+  });
+  L.on('prayerSoon', (p) => announce(`${L.S.prayerBefore} minit lagi masuk waktu ${p.name}.`, 'happy'));
+  L.on('prayerTime', (p) => {
+    U.bubble('', `Dah masuk waktu ${p.name}.`, 15000); F.setEmotion('happy', 6000);
+    if (L.S.azan) { A.pauseListening('azan'); if (mode === 'live') L.live.stop(); L.sound.azan(p.key === 'fajr', () => A.resumeListening('azan')); }
+    else announce(`Dah masuk waktu ${p.name}.`, 'happy');
+  });
+  L.on('pomodoroEvent', (kind, p) => {
+    L.sound.chirp('done');
+    announce(kind === 'rest' ? `Bagus! Rehat ${p.rest} minit.` : kind === 'work' ? `Rehat dah habis. Fokus semula, pusingan ${p.round}.` : 'Pomodoro selesai. Tahniah!', kind === 'done' ? 'excited' : 'happy');
+  });
+
+  /* ---------------- mesej dari Hub PC ---------------- */
+  L.on('hub:alert', (m) => { L.sound.chirp('done'); announce(m.text || m.title || 'Ada notifikasi dari PC.', m.level === 'error' ? 'sad' : 'excited'); });
+  L.on('hub:say', (m) => announce(m.text, m.emotion || 'happy'));
+  L.on('hub:emotion', (m) => F.setEmotion(m.name, m.ms || 2500));
+  L.on('hub:focus', (m) => { if (m.op === 'distracted') announce(m.text || `Eh, ${m.app || 'tu'} bukan kerja! Fokus dulu ya.`, 'annoyed'); });
+  L.on('hub:typing', (m) => { if (mode === 'idle' && m.active) F.setEmotion('focus', 3000); });
+  L.on('hub:command', (m) => { if (m.name === 'listen') startConversation(''); if (m.name === 'stop') { L.live.stop(); L.tts.stop(); } if (m.name === 'look' && m.look) { L.S.look = m.look; L.save(); U.applyLook(); } });
+  L.on('hub:chat', (m) => handleInput(m.text, 'typed'));
+  L.on('confirmOpen', (text, speak) => { if (speak && mode !== 'live') L.tts.speak(text.split('\n')[0] + ' Ya atau tak?').then(() => { if (U.confirmOpen() && mode !== 'live') listenCommand(false); }); });
+
+  /* ---------------- idle, malap, tidur ---------------- */
+  setInterval(() => {
+    if (!started) return;
+    const idle = Date.now() - lastActivity, h = new Date().getHours();
+    if (mode === 'idle' && U.screen() === 'home' && $('setup').hidden) {
+      if (!F.hudMode && idle > L.S.idleSec * 1000) { U.setHud(true); U.hideBubble(); }
+      if (L.S.dimIdle && idle > L.S.idleSec * 3000 && !$('dim').classList.contains('on') && !sleeping) setDim(1);
+      const night = h >= 23 || h < 6;
+      if (L.S.nightSleep && night && !sleeping && idle > L.S.idleSec * 2000) { sleeping = true; U.setHud(false); L.sound.chirp('sleep'); setDim(2); }
+      if (sleeping && !night) { sleeping = false; setDim(0); }
+    }
+  }, 1000);
+
+  /* ---------------- mula ---------------- */
+  async function keepAwake() {
+    if (L.native && L.native.setKeepAwake) { try { L.native.setKeepAwake(true); } catch (e) {} return; }
+    try { if ('wakeLock' in navigator) { const w = await navigator.wakeLock.request('screen'); w.addEventListener('release', () => {}); } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!started) return;
+    if (document.hidden) { L.stt.stop(); if (mode === 'listen') mode = 'idle'; }
+    else { keepAwake(); if (L.S.camera || L.S.gestures) L.camera.start('main'); scheduleWake(); }
+  });
+  async function start() {
+    if (started) return; started = true;
+    $('start').style.display = 'none';
+    L.sound.unlock();
+    if (!L.native && !L.electron) { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {} }
+    keepAwake(); U.applyLook();
+    if (!L.S.setupDone) await L.setup();
+    L.weather.load(true); L.prayer.load();
+    if (L.S.camera || L.S.gestures) L.camera.start('main');
+    L.link.connect();
+    mode = 'talk'; L.sound.chirp('wake'); F.setEmotion('excited', 2500);
+    const g = [`Hai${L.S.userName ? ' ' + L.S.userName : ''}! ${L.S.botName} dah bangun.`, `Assalamualaikum${L.S.userName ? ' ' + L.S.userName : ''}! Apa kita nak buat hari ni?`][Math.floor(Math.random() * 2)];
+    U.bubble('', g); await L.tts.speak(g); U.bubble(null, null, 3000);
+    mode = 'idle'; U.showControls(); scheduleWake();
+  }
+  U.applyLook();
+  $('start').addEventListener('click', start);
+  if (L.native || L.electron || new URLSearchParams(location.search).has('autostart')) setTimeout(start, 300);
+  window.LekirNative.onBack = () => {
+    if (!$('confirm').hidden) { U.answerConfirm(false); return true; }
+    if (!$('appViewer').hidden) { U.closeApp(); scheduleWake(); return true; }
+    if (U.screen() !== 'home') { U.show('home'); return true; }
+    if (F.hudMode) { U.setHud(false); return true; }
+    return false;
+  };
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !L.native) navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.Lekir = L; /* untuk ujian & debugging */
+})();
