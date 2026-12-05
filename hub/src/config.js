@@ -32,8 +32,9 @@ const DEFAULTS = () => ({
   gmailUser: '',
   obsUrl: 'ws://127.0.0.1:4455',
   whisper: { model: 'small', lang: 'auto', threads: 0, binUrl: '', binPath: '', prompt: 'Mesyuarat dalam Bahasa Melayu dan English.', autoSummary: false },
-  claude: { enabled: true, model: '', chatTools: 'WebSearch,WebFetch', reposDir: '' },
+  claude: { enabled: true, model: '', chatTools: 'WebSearch,WebFetch', reposDir: '', skills: true },
   focus: { distract: ['youtube', 'facebook', 'tiktok', 'instagram', 'netflix', 'twitter', ' x ', 'reddit', 'steam', 'shopee', 'lazada', 'twitch'] },
+  uiLang: 'ms',             // bahasa panel: ms | en
   dictationHotkey: 'CommandOrControl+Alt+L',
   faceHotkey: 'CommandOrControl+Alt+K',
   startFace: false,

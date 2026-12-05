@@ -115,11 +115,12 @@
       L.store.set('briefDay', day);
       const parts = [];
       const h = now.getHours();
-      parts.push(`${h < 12 ? 'Selamat pagi' : h < 15 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'}${L.S.userName ? ' ' + L.S.userName : ''}!`);
-      if (L.weather && L.weather.now) parts.push(`Cuaca sekarang ${L.weather.now.short}.`);
-      if (L.prayer) { const n = L.prayer.next(); if (n) parts.push(`Solat seterusnya ${n.name} pukul ${L.fmtTime(new Date(n.at))}.`); }
+      const en = L.S.uiLang === 'en', nm = L.S.userName ? ' ' + L.S.userName : '';
+      parts.push(en ? `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}${nm}!` : `${h < 12 ? 'Selamat pagi' : h < 15 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'}${nm}!`);
+      if (L.weather && L.weather.now) parts.push(en ? `Weather now: ${L.weather.now.short}.` : `Cuaca sekarang ${L.weather.now.short}.`);
+      if (L.prayer) { const n = L.prayer.next(); if (n) parts.push(en ? `Next prayer: ${n.name} at ${L.fmtTime(new Date(n.at))}.` : `Solat seterusnya ${n.name} pukul ${L.fmtTime(new Date(n.at))}.`); }
       const today = T.todayList();
-      if (today.length) parts.push(`Hari ni ada ${today.length} peringatan: ` + today.slice(0, 3).map(i => `${i.text} pukul ${L.fmtTime(new Date(i.at))}`).join(', ') + '.');
+      if (today.length) parts.push((en ? `You have ${today.length} reminder${today.length > 1 ? 's' : ''} today: ` : `Hari ni ada ${today.length} peringatan: `) + today.slice(0, 3).map(i => `${i.text} ${en ? 'at' : 'pukul'} ${L.fmtTime(new Date(i.at))}`).join(', ') + '.');
       return parts.join(' ');
     }
   };

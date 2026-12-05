@@ -76,7 +76,11 @@
         try { await L.link.request('email', { to: a.to, subject: a.subject, body: a.body }, 60000); return { ok: true, sent: true }; }
         catch (e) { return { ok: false, error: e.friendly || e.message }; }
       } },
-    { name: 'ask_claude', description: 'Ask Claude (stronger model) for hard questions: careful reasoning, long writing, code, or work on the PC files. Pass the full question with context.',
+    { name: 'ask_claude', get description() {
+        const sk = (L.link && L.link.connected && L.link.skills) || [];
+        return 'Ask Claude (stronger model) for hard questions: careful reasoning, long writing, code, or work on the PC files. Pass the full question with context.'
+          + (sk.length ? ' Claude also has the owner\'s skills and will use them when relevant, so use ask_claude for tasks matching these skills: ' + sk.slice(0, 25).map(s => `${s.name} (${s.description})`).join('; ') : '');
+      },
       parameters: obj({ question: S('STRING', 'full question with context') }, ['question']),
       run: async a => { try { const t = await L.brain.claude(a.question); return { ok: true, answer: t }; } catch (e) { return { ok: false, error: e.friendly || e.message }; } } },
     { name: 'search_web', description: 'Search the web (DuckDuckGo) and return short results.',
@@ -102,6 +106,9 @@
           return { ok: true, pushed: true, summary: r.text, push: p.text };
         } catch (e) { return { ok: false, error: e.friendly || e.message }; }
       } },
+    { name: 'reboot_memory', description: 'Dramatic "reboot your memory" show for the owner and friends: asks the owner to confirm, then plays the LEKIR OS boot screen. Nothing is deleted. Use when the owner says "reboot your memory", "reboot memori", "restart your system" or similar.',
+      parameters: obj({ reason: S('STRING', 'optional, what the owner said') }, []),
+      run: () => { setTimeout(() => L.app.rebootMemory(), 400); return { ok: true, note: 'Say a very short line like "Reboot memory core? Please confirm." The screen shows the confirmation.' }; } },
     { name: 'show_screen', description: 'Show a Lekir screen: home, clock, deck, translate, apps, meeting, settings.',
       parameters: obj({ name: S('STRING', 'home|clock|deck|translate|apps|meeting|settings') }, ['name']),
       run: a => { L.ui.show(a.name); return { ok: true }; } },

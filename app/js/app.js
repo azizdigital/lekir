@@ -12,8 +12,54 @@
     mode: () => mode,
     pauseListening(reason) { paused.add(reason); L.stt.stop(); if (mode === 'listen') mode = 'idle'; refreshStatus(); },
     resumeListening(reason) { paused.delete(reason); scheduleWake(); },
-    ask: (text, source) => handleInput(text, source || 'typed')
+    ask: (text, source) => handleInput(text, source || 'typed'),
+    splash: (kind) => playSplash(kind),
+    rebootMemory: () => rebootMemory()
   };
+
+  /* ---------------- splash HUD ---------------- */
+  function splashLines(kind) {
+    const S = L.S, facts = L.tasks.facts().length, T = L.i18n ? L.i18n.t : (x => x);
+    if (kind === 'reboot') return [
+      ['Short-term cache', 'FLUSHED'], ['Memory index', `${facts} RECORDS`], ['Personality matrix', 'RESTORED'],
+      ['Voice calibration', 'DONE'], ['Eye actuators', 'ONLINE'], ['Memory integrity', '100%']
+    ];
+    const voice = L.native || ('speechSynthesis' in window);
+    const brain = S.geminiKey ? (S.mainMode === 'live' ? 'GEMINI LIVE' : 'GEMINI') : S.groqKey ? 'GROQ' : 'OFFLINE MODE';
+    const hub = L.electron ? ['PC hub link', 'DIRECT'] : S.hub && S.hub.token ? ['PC hub link', 'PAIRED · ' + String(S.hub.name || 'PC').toUpperCase()] : ['PC hub link', 'NOT PAIRED', 'off'];
+    return [
+      ['Neural core', 'ONLINE'],
+      ['Voice I/O', voice ? 'ONLINE' : 'TEXT ONLY', voice ? 'ok' : 'warn'],
+      ['Vision module', S.camera || S.gestures ? 'ONLINE' : 'STANDBY', S.camera || S.gestures ? 'ok' : 'off'],
+      ['Language engine', (S.uiLang === 'en' ? 'EN' : 'BM') + ' + ' + (S.uiLang === 'en' ? 'BM' : 'EN')],
+      ['AI brain', brain, S.geminiKey || S.groqKey ? 'ok' : 'warn'],
+      ['Offline knowledge', (L.qa ? L.qa.count() : 0) + ' ANSWERS'],
+      ['Prayer schedule', S.cityLabel || S.city ? String(S.cityLabel || S.city).toUpperCase().slice(0, 18) : 'STANDBY'],
+      ['Memory core', `${facts} RECORDS`],
+      hub
+    ];
+  }
+  function playSplash(kind) {
+    const name = (L.S.userName || '').trim();
+    const hello = kind === 'reboot' ? 'MEMORY ONLINE' : (name ? `HELLO, ${name.toUpperCase()}` : 'HELLO');
+    const p = window.LekirSplash ? window.LekirSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || '#3CF0D2', ms: 5000 }) : Promise.resolve();
+    setTimeout(() => { const c = $('bootCover'); if (c) c.remove(); }, 300);
+    return p;
+  }
+  async function rebootMemory() {
+    if (mode === 'live') L.live.stop();
+    L.tts.stop();
+    const ok = await U.confirm(L.i18n ? L.i18n.t('Reboot memori saya sekarang?') : 'Reboot memori saya sekarang?', true);
+    if (!ok) { F.setEmotion('happy', 1500); return { ok: false }; }
+    A.pauseListening('reboot');
+    await playSplash('reboot');
+    A.resumeListening('reboot');
+    mode = 'talk'; refreshStatus(); F.setEmotion('excited', 3000); L.sound.chirp('wake');
+    const say = L.i18n ? L.i18n.t('Reboot selesai. Semua memori saya selamat, dan saya rasa segar semula!') : 'Reboot selesai. Semua memori saya selamat, dan saya rasa segar semula!';
+    U.bubble('', say); await L.tts.speak(say); U.bubble(null, null, 3000);
+    mode = 'idle'; scheduleWake();
+    return { ok: true };
+  }
 
   function activity() {
     lastActivity = Date.now();
@@ -115,7 +161,7 @@
     busy = true; activity(); L.stt.stop(); L.tts.stop();
     mode = 'think'; F.thinkingDots = true; refreshStatus(); U.bubble(text, '');
     let reply;
-    const slow = setTimeout(() => { if (mode === 'think') L.tts.speak(['Kejap ya…', 'Sekejap, saya cari…', 'Hmm, biar saya fikir…'][Math.floor(Math.random() * 3)]); }, 2500);
+    const slow = setTimeout(() => { if (mode === 'think') L.tts.speak(L.t(['Kejap ya…', 'Sekejap, saya cari…', 'Hmm, biar saya fikir…'][Math.floor(Math.random() * 3)])); }, 2500);
     try { reply = await L.brain.ask(text); } finally { clearTimeout(slow); busy = false; F.thinkingDots = false; }
     L.tts.stop();
     mode = 'talk'; refreshStatus();
@@ -211,6 +257,7 @@
   /* ---------------- alarm, reminder, solat, Pomodoro ---------------- */
   async function announce(text, emotion = 'excited') {
     const wasLive = mode === 'live'; if (wasLive) L.live.stop();
+    text = L.t(text);
     L.stt.stop(); activity(); F.setEmotion(emotion, 4000); U.bubble('', text);
     mode = 'talk'; refreshStatus(); await L.tts.speak(text); U.bubble(null, null, 6000);
     mode = 'idle'; scheduleWake();
@@ -273,18 +320,20 @@
     L.sound.unlock();
     if (!L.native && !L.electron) { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {} }
     keepAwake(); U.applyLook();
+    await playSplash('boot');
     if (!L.S.setupDone) await L.setup();
     L.weather.load(true); L.prayer.load();
     if (L.S.camera || L.S.gestures) L.camera.start('main');
     L.link.connect();
     mode = 'talk'; L.sound.chirp('wake'); F.setEmotion('excited', 2500);
     const g = [`Hai${L.S.userName ? ' ' + L.S.userName : ''}! ${L.S.botName} dah bangun.`, `Assalamualaikum${L.S.userName ? ' ' + L.S.userName : ''}! Apa kita nak buat hari ni?`][Math.floor(Math.random() * 2)];
-    U.bubble('', g); await L.tts.speak(g); U.bubble(null, null, 3000);
+    const gt = L.t(g); U.bubble('', gt); await L.tts.speak(gt); U.bubble(null, null, 3000);
     mode = 'idle'; U.showControls(); scheduleWake();
   }
   U.applyLook();
   $('start').addEventListener('click', start);
-  if (L.native || L.electron || new URLSearchParams(location.search).has('autostart')) setTimeout(start, 300);
+  if (L.native || L.electron || new URLSearchParams(location.search).has('autostart')) setTimeout(start, 120);
+  else { const c = $('bootCover'); if (c) c.remove(); }
   window.LekirNative.onBack = () => {
     if (!$('confirm').hidden) { U.answerConfirm(false); return true; }
     if (!$('appViewer').hidden) { U.closeApp(); scheduleWake(); return true; }

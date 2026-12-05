@@ -1,6 +1,6 @@
 {
   "name": "lekir-hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lekir Hub PC: sambungan selamat dengan phone Lekir, kawalan PC, stream deck, Claude Code, Whisper offline",
   "main": "main.js",
   "private": true,

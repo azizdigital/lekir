@@ -31,6 +31,10 @@ jobs:
       - name: Ujian
         working-directory: hub
         run: npm test
+      - name: Ujian bank jawapan offline & sintaks app
+        run: |
+          for f in app/js/*.js app/js/qa/*.js; do node --check "$f"; done
+          node scripts/test-offline-qa.js
 
   windows:
     name: Ujian kawalan PC (Windows)

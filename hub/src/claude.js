@@ -26,7 +26,7 @@ class Claude {
     return { installed: !!this.version, version: this.version, path: b };
   }
 
-  async call(prompt, { cwd, tools, extraArgs = [], timeout = 180000, maxTurns = 6 } = {}) {
+  async call(prompt, { cwd, tools, extraArgs = [], timeout = 180000, maxTurns = 6, env = {} } = {}) {
     const cfg = this.getCfg();
     if (cfg.claude && cfg.claude.enabled === false) throw new Error('Claude Code dimatikan di Hub');
     const b = await this.bin();
@@ -37,7 +37,7 @@ class Claude {
     args.push(...extraArgs);
     this.busy++;
     try {
-      const opts = { cwd, input: prompt, timeout, env: { LEKIR_HUB_CHILD: '1' } };   // hook Lekir tak berbunyi untuk kerja hub sendiri
+      const opts = { cwd, input: prompt, timeout, env: Object.assign({ LEKIR_HUB_CHILD: '1' }, env) };   // hook Lekir tak berbunyi untuk kerja hub sendiri
       let r = await util.run(b, args, opts);
       if (r.code !== 0 && /unknown option.*max-turns/i.test(r.stderr)) { args.splice(args.indexOf('--max-turns'), 2); r = await util.run(b, args, opts); }
       let j = null;
@@ -53,17 +53,22 @@ class Claude {
   /* soalan dari phone; image = base64 jpeg (pilihan) */
   async ask({ system, prompt, image }) {
     const work = paths.ensure(paths.file('claude-chat'));
-    let imgNote = '', tools = (this.getCfg().claude || {}).chatTools || 'WebSearch,WebFetch';
+    const cc = this.getCfg().claude || {};
+    let imgNote = '', tools = cc.chatTools || 'WebSearch,WebFetch';
+    const useSkills = cc.skills !== false;
+    /* skill boleh dibaca, tetapi Read dihadkan kepada folder skill dan folder kerja hub (bukan fail peribadi lain di PC) */
+    if (useSkills) tools += ',Skill,Read(~/.claude/skills/**),Read(~/.claude/plugins/**),Read(./**)';
     const extra = [];
     if (image) {
       const f = path.join(work, 'gambar-' + Date.now() + '.jpg');
       fs.writeFileSync(f, Buffer.from(image, 'base64'));
       imgNote = `\n\nThe owner attached a camera photo: ${f}\nUse the Read tool to look at it before answering.`;
-      tools += ',Read';
+      if (!useSkills) tools += ',Read(./**)';
       setTimeout(() => fs.unlink(f, () => {}), 10 * 60000);
     }
-    const full = `${system || ''}\n\n--- Conversation ---\n${prompt}${imgNote}\n\nReply now as Lekir (only the reply text, following the format rules above).`;
-    const r = await this.call(full, { cwd: work, tools, extraArgs: extra, maxTurns: image ? 4 : 6 });
+    const skillNote = useSkills ? '\n\nIf one of your available skills clearly fits this request (for example a report format the owner uses), use that skill and follow it. Otherwise answer directly.' : '';
+    const full = `${system || ''}${skillNote}\n\n--- Conversation ---\n${prompt}${imgNote}\n\nReply now as Lekir (only the reply text, following the format rules above).`;
+    const r = await this.call(full, { cwd: work, tools, extraArgs: extra, maxTurns: useSkills ? 12 : (image ? 4 : 6), timeout: useSkills ? 300000 : 180000, env: useSkills ? { CLAUDE_CODE_SYNC_SKILLS: '1' } : {} });
     return r.text;
   }
 

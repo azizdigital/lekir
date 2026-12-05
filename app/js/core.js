@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   const L = window.L = window.L || {};
-  L.version = '1.0.0';
+  L.version = (window.LEKIR_BUILD && window.LEKIR_BUILD.version) || '1.1.0';
+  L.build = (window.LEKIR_BUILD && window.LEKIR_BUILD.build) || 'dev';
 
   /* ---------- platform ---------- */
   L.native = window.AndroidBridge || null;          // APK
@@ -75,13 +76,13 @@
   L.fmtTime = (d) => d.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false });
   L.fmtTime12 = (d) => {
     const h = d.getHours(), m = d.getMinutes();
-    const p = h < 12 ? 'pagi' : h < 14 ? 'tengah hari' : h < 19 ? 'petang' : 'malam';
+    const p = L.S && L.S.uiLang === 'en' ? (h < 12 ? 'am' : 'pm') : h < 12 ? 'pagi' : h < 14 ? 'tengah hari' : h < 19 ? 'petang' : 'malam';
     return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${p}`;
   };
-  L.fmtDate = (d) => d.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  L.fmtDate = (d) => d.toLocaleDateString(L.S && L.S.uiLang === 'en' ? 'en-MY' : 'ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   L.fmtDur = (ms) => {
     const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60), r = m % 60;
-    return h ? `${h} j ${r} min` : `${r} min`;
+    return h ? `${h} ${L.S && L.S.uiLang === 'en' ? 'h' : 'j'} ${r} min` : `${r} min`;
   };
   L.b64FromBytes = (u8) => { let s = ''; const CH = 0x8000; for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); };
   L.bytesFromB64 = (b64) => { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };

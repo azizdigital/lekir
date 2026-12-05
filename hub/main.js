@@ -55,7 +55,7 @@ function openFace() {
   if (face && !face.isDestroyed()) { face.show(); face.focus(); return; }
   face = new BrowserWindow({
     width: 460, height: 780, minWidth: 320, minHeight: 420, title: 'Lekir', icon: ICON, backgroundColor: '#05070A', autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload-face.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+    webPreferences: { preload: path.join(__dirname, 'preload-face.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   face.loadURL('lekir://app/index.html');
   face.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
@@ -79,6 +79,35 @@ function buildTray() {
   tray.setContextMenu(menu());
   tray.on('click', () => openPanel());
   tray.on('right-click', () => tray.setContextMenu(menu()));
+}
+
+/* ---------- splash HUD (5 saat, bunyi boot) ---------- */
+async function showSplash(done) {
+  let finished = false; const end = () => { if (!finished) { finished = true; done(); } };
+  try {
+    const cfg = config.get(), n = await net.summary(cfg), cs = await claude.status(), ws = whisper.status();
+    const skillCount = require('./src/skills').list().length;
+    const lines = [
+      ['Secure link', `TLS · PORT ${cfg.port}`],
+      ['Network guard', n.hotspotOn ? 'PC HOTSPOT' : n.trusted ? 'TRUSTED WIFI' : 'USB ONLY', n.hotspotOn || n.trusted ? 'ok' : 'warn'],
+      ['PC control', pc.supported ? 'ONLINE' : 'UNSUPPORTED', pc.supported ? 'ok' : 'warn'],
+      ['Claude Code', cs.installed ? 'READY' : 'NOT FOUND', cs.installed ? 'ok' : 'warn'],
+      ['Claude skills', `${skillCount} LOADED`, skillCount ? 'ok' : 'off'],
+      ['Whisper engine', ws.bin && ws.modelReady ? 'READY' : 'NOT INSTALLED', ws.bin && ws.modelReady ? 'ok' : 'off'],
+      ['Memory core', `${(cfg.memory.facts || []).length} RECORDS`],
+      ['Stream deck', `${(cfg.deck.pages || []).reduce((a, p) => a + (p.buttons || []).length, 0)} BUTTONS`]
+    ];
+    const data = encodeURIComponent(JSON.stringify({ version: VERSION, lines, hello: 'LEKIR HUB ONLINE' }));
+    const win = new BrowserWindow({
+      width: 760, height: 440, frame: false, resizable: false, center: true, alwaysOnTop: true, skipTaskbar: true, show: false,
+      backgroundColor: '#02070A', icon: ICON,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' }
+    });
+    win.once('ready-to-show', () => win.show());
+    win.on('closed', end);
+    win.loadFile(path.join(__dirname, 'ui', 'splash.html'), { hash: data });
+    setTimeout(() => { if (!win.isDestroyed()) win.close(); end(); }, 9000);
+  } catch (e) { end(); }
 }
 
 /* ---------- pengesahan di skrin PC (kebenaran "pc") ---------- */
@@ -155,8 +184,8 @@ async function boot() {
   pc.start(); jobs.start();
 
   buildTray();
-  openPanel();
-  if (cfg.startFace) openFace();
+  const afterSplash = () => { openPanel(); if (cfg.startFace) openFace(); };
+  if (HIDDEN) afterSplash(); else showSplash(afterSplash);
 
   try { globalShortcut.register(cfg.faceHotkey || 'CommandOrControl+Alt+K', toggleFace); } catch (e) {}
   try { globalShortcut.register(cfg.dictationHotkey || 'CommandOrControl+Alt+L', () => hub.broadcastOrPrimary({ t: 'command', name: 'listen' })); } catch (e) {}
@@ -179,7 +208,7 @@ ipcMain.on('face:open', e => {
 ipcMain.on('face:send', (e, s) => { if (facePeer && typeof s === 'string') facePeer.receive(s); });
 
 /* ---------- IPC: panel ---------- */
-const EDITABLE = ['name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shareKeys', 'shared', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'apps', 'faceHotkey', 'dictationHotkey'];
+const EDITABLE = ['uiLang', 'name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shareKeys', 'shared', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'apps', 'faceHotkey', 'dictationHotkey'];
 function handle(ch, fn) {
   ipcMain.handle(ch, async (e, ...args) => {
     if (!panel || e.sender !== panel.webContents) throw new Error('bukan panel');
@@ -205,7 +234,7 @@ handle('setConfig', patch => {
   const cfg = config.get();
   for (const k of Object.keys(patch || {})) if (EDITABLE.includes(k)) cfg[k] = patch[k];
   config.saveNow();
-  if (patch && (patch.shared || patch.shareKeys !== undefined)) for (const c of hub.clients.values()) hub.welcome(c);
+  if (patch && (patch.shared || patch.shareKeys !== undefined || patch.claude)) for (const c of hub.clients.values()) hub.welcome(c);
   return true;
 });
 handle('setSecret', (k, v) => { config.setSecret(k, String(v || '').trim()); return true; });
@@ -241,6 +270,7 @@ handle('pc:test', (cmd, arg) => pc.run(cmd, arg, 'panel'));
 handle('pc:apps', () => pc.raw('list_apps', '', 30000));
 
 handle('claude:status', () => claude.status(true));
+handle('skills:list', () => require('./src/skills').list(true).map(s => ({ name: s.name, description: s.description, source: s.source })));
 handle('claude:ask', q => claude.ask({ system: 'You are Lekir, a friendly Malaysian companion robot. Reply briefly in the user\'s language.', prompt: 'Owner: ' + q }));
 handle('claude:setup', async () => {
   const { setup } = require('./bin/setup-claude');

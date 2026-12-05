@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lekir Hub</title>
+<style>html,body{margin:0;height:100%;background:#02070A;overflow:hidden}</style>
+</head>
+<body>
+<script src="../../app/js/splash.js"></script>
+<script>
+  /* data dari main.js melalui hash: { version, lines, hello } */
+  let d = {};
+  try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+  window.LekirSplash.play({ version: d.version, lines: d.lines || [], hello: d.hello || 'HUB ONLINE', ms: 5000 }).then(() => window.close());
+</script>
+</body>
+</html>

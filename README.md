@@ -74,6 +74,7 @@ Sambungan disulitkan (TLS) dan phone menyemak cap jari sijil hub dari QR, jadi P
 Selepas itu:
 - Soalan susah dari Lekir dijawab oleh Claude (Settings Lekir › Otak AI › *Soalan susah guna Claude melalui pelan Pro*).
 - "Lekir, ubah app OceanWATCH, tukar warna tajuk jadi biru" → Claude Code ubah salinan di PC, Lekir bacakan ringkasan, dan **hanya push ke GitHub bila awak kata Ya**. Perlu [Git](https://git-scm.com) yang sudah log masuk GitHub.
+- Lekir boleh guna **skill Claude** awak (skill akaun claude.ai yang Claude Code salin ke PC, skill dalam `~/.claude/skills`, dan skill plugin Claude Code). Senarai dan suis ada di Panel Hub › Claude Code.
 - Dalam Claude Code, Claude boleh guna `lekir_say`, `lekir_alert`, `lekir_remind`, `lekir_emotion`, `lekir_status`, dan Lekir akan beritahu awak bila Claude Code siap kerja.
 
 Pelan Claude Pro untuk kegunaan peribadi. Jangan kongsi Hub dengan orang lain.
@@ -92,6 +93,9 @@ Panel Hub › Mesyuarat › **Pasang / muat turun model** (sekali, model `small`
 
 ## 3. Apa yang Lekir boleh buat
 
+- Skrin boot HUD "LEKIR OS" (±5 saat, bunyi boot) dengan versi dan *Designed by Aziz Mohamad*. Cakap "Lekir, reboot your memory" untuk pertunjukan depan kawan (tiada data dipadam).
+- UI dalam Bahasa Melayu atau English (Settings › Bahasa / Language; panel Hub: butang BM/EN).
+- 250 soal jawab offline (sembang & emosi, pengetahuan am & Malaysia, cara guna Lekir) dijawab terus tanpa internet. Dicuba dulu sebelum AI dalam mod biasa dan bila menaip; dalam Mod Live, Gemini menjawab terus.
 - Berbual dengan suara (Gemini Live), faham BM + English bercampur. Mod klasik (STT → AI → TTS) sebagai sandaran.
 - Tiga gaya mata: Minimal, HUD, Pixel. Boleh tukar ikut masa.
 - Waktu solat JAKIM ikut zon, azan, peringatan sebelum waktu, briefing pagi, cuaca.

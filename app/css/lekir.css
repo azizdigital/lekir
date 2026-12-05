@@ -164,3 +164,4 @@ a { color: var(--eye); }
 .setup-body p { color: var(--muted); margin: 0; line-height: 1.5; }
 .setup-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .steps { display: flex; gap: 6px; } .steps span { width: 22px; height: 4px; border-radius: 2px; background: var(--line); } .steps span.on { background: var(--eye); }
+.lang-pick { margin-bottom: 14px; } .lang-pick .look-opt { background: var(--panel); color: var(--text); min-height: 52px; height: auto; font-weight: 600; }

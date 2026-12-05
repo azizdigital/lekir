@@ -3,7 +3,7 @@
 Pemilik: azizdigital (Malaysia, BM + English). Jawab dalam Bahasa Melayu santai kecuali diminta lain.
 
 ## Struktur
-- `app/` — Lekir web (vanilla JS, tiada build). Ruang nama global `window.L`. Urutan muat dalam `app/index.html`: apps-data → core → face → sound → speech → tasks → prayer → link → camera → tools → brain → live → deck → meeting → translate → ui → settings → app.
+- `app/` — Lekir web (vanilla JS, tiada build). Ruang nama global `window.L`. Urutan muat dalam `app/index.html`: build → splash → apps-data → core → i18n → face → sound → speech → tasks → offline-qa → qa/* → prayer → link → camera → tools → brain → live → deck → meeting → translate → ui → settings → app.
 - `android/` — WebView memuat `app/` (disalin oleh tugas Gradle `copyWebApp`). Jambatan JS: `AndroidBridge` (Bridge.java), panggilan balik melalui `window.LekirNative.*`.
 - `hub/` — Electron. `src/server.js` (wss + API tempatan), `src/pc.js` + `src/ps/*.ps1` (kawalan Windows), `src/claude.js`, `src/whisper.js`, `ui/panel.*`, `mcp/lekir-mcp.js`.
 - Protokol: `docs/PROTOCOL.md`. Kemas kini dokumen ini bila menambah mesej.
@@ -13,7 +13,8 @@ Pemilik: azizdigital (Malaysia, BM + English). Jawab dalam Bahasa Melayu santai 
 - Tindakan berisiko (tutup PC, emel, push, taip) mesti ada pengesahan pemilik.
 - Hub hanya terima sambungan dari hotspot PC, USB, atau WiFi dipercayai. Jangan longgarkan semakan `net.allowed`.
 - Fakta ingatan `secret: true` tidak boleh dihantar ke mana-mana AI (`L.tasks.promptFacts()` sudah menapis).
-- Teks UI dalam Bahasa Melayu.
+- Teks UI ditulis dalam Bahasa Melayu. Setiap teks baharu perlu terjemahan English dalam `app/js/i18n.js` (phone) atau `hub/ui/panel-i18n.js` (panel Hub).
+- Bank jawapan offline: `app/js/qa/*.js` (250 entri). Hanya fakta yang jarang berubah; jangan tambah perkara semasa (harga, pemimpin semasa, berita).
 
 ## Uji
 - Hub: `cd hub && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && npm test`

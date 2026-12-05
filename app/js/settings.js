@@ -18,6 +18,7 @@
   function render() {
     const u = L.usageToday(), hub = L.S.hub, isApk = !!L.native;
     $('settingsBody').innerHTML = `
+      ${f.sel('uiLang', 'Bahasa / Language', [['ms', 'Bahasa Melayu'], ['en', 'English']])}
       <h3>Rupa</h3>${f.looks()}
       ${f.sw('lookByTime', 'Tukar gaya ikut masa (HUD siang, minimal malam)')}
       ${f.sel('eyeColor', 'Warna mata', COLORS)}
@@ -68,7 +69,7 @@
       <h3>Terjemah offline</h3>
       ${isApk ? `<p class="note">Muat turun pakej bahasa (lebih kurang 30MB setiap satu): BM, English, Mandarin, Tamil, Arab.</p>${f.btn('btnTrModels', 'Muat turun pakej bahasa')}` : '<p class="note">Terjemah offline perlukan APK Lekir.</p>'}
       <h3>Penggunaan hari ini</h3>
-      <div class="meter"><div><b>${u.live}</b>minit Live</div><div><b>${u.gemini}</b>soalan Gemini</div><div><b>${u.groq}</b>soalan Groq</div><div><b>${u.claude}</b>soalan Claude</div><div><b>${u.search}</b>carian</div></div>
+      <div class="meter"><div><b>${u.live}</b>minit Live</div><div><b>${u.gemini}</b>soalan Gemini</div><div><b>${u.groq}</b>soalan Groq</div><div><b>${u.claude}</b>soalan Claude</div><div><b>${u.search}</b>carian</div><div><b>${u.offline || 0}</b>jawapan offline</div></div>
       ${isApk ? `<h3>Android</h3><div class="row-inline">${f.btn('btnBattery', 'Benarkan jalan di belakang (bateri)')}${f.btn('btnLauncher', 'Jadikan Lekir skrin utama')}${f.btn('btnAppInfo', 'Kebenaran app')}</div>
         <p class="note">Huawei: Settings › Apps › Launch › Lekir › "Manage manually", hidupkan ketiga-tiga suis.</p>` : ''}
       <h3>Data</h3>
@@ -78,6 +79,7 @@
 
   function apply(k) {
     if (['look', 'lookByTime', 'eyeColor'].includes(k)) L.ui.applyLook();
+    if (k === 'uiLang') { L.i18n.set(L.S.uiLang); render(); }
     if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.save(); L.weather.load(true); L.prayer.load(); }
     if (k === 'prayerZone') L.prayer.load();
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
@@ -117,7 +119,8 @@
       L.face.hudMode = true; L.face.setEmotion('excited', 2500);
       let step = 0;
       const steps = [
-        () => `<h1>Hai! Saya ${L.esc(L.S.botName)}.</h1><p>Saya robot companion awak. Mari kita kenal dulu.</p>
+        () => `<div class="looks lang-pick"><button class="look-opt ${L.S.uiLang !== 'en' ? 'on' : ''}" data-lang="ms" data-noi18n>Bahasa Melayu</button><button class="look-opt ${L.S.uiLang === 'en' ? 'on' : ''}" data-lang="en" data-noi18n>English</button></div>
+          <h1>Hai! Saya ${L.esc(L.S.botName)}.</h1><p>Saya robot companion awak. Mari kita kenal dulu.</p>
           ${f.text('userName', 'Nama awak')}${f.text('botName', 'Nama saya (awak panggil nama ni untuk sembang)')}`,
         () => `<h1>Pilih rupa saya</h1><p>Boleh tukar bila-bila masa, atau suruh saya: "tukar gaya HUD".</p>${f.looks()}${f.sel('personality', 'Personaliti', [['campur', 'Campur (ikut situasi)'], ['ceria', 'Ceria & kelakar'], ['tenang', 'Tenang & sopan'], ['nakal', 'Nakal sikit']])}`,
         () => `<h1>Bagi saya otak</h1><p>Kunci Gemini percuma diperlukan untuk Mod Live dan sembang. Groq ialah backup bila Gemini capai had.</p>
@@ -138,6 +141,7 @@
       box.onchange = e => { const el = e.target, k = el.dataset && el.dataset.k; if (k) { L.S[k] = el.value.trim(); L.save(); if (k === 'city') { L.S.lat = L.S.lon = null; L.S.prayerZone = ''; L.save(); } L.ui.applyLook(); } };
       box.onclick = async e => {
         const lk = e.target.closest('.look-opt[data-pick]'); if (lk) { L.S.look = lk.dataset.pick; L.save(); L.ui.applyLook(); draw(); return; }
+        const lg = e.target.closest('[data-lang]'); if (lg) { L.i18n.set(lg.dataset.lang); draw(); return; }
         const id = e.target.id;
         if (id === 'sNext') {
           if (step === steps.length - 1) {

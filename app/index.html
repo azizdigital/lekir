@@ -12,6 +12,7 @@
 <title>Lekir</title>
 </head>
 <body data-look="minimal">
+<div id="bootCover" style="position:fixed;inset:0;background:#02070A;z-index:9998"></div>
 <canvas id="face" aria-label="Muka Lekir"></canvas>
 
 <!-- bar status -->
@@ -118,12 +119,19 @@
 <video id="cam" playsinline muted autoplay hidden></video>
 
 <script src="vendor/jsQR.js"></script>
+<script src="js/build.js"></script>
+<script src="js/splash.js"></script>
 <script src="js/apps-data.js"></script>
 <script src="js/core.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/face.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/speech.js"></script>
 <script src="js/tasks.js"></script>
+<script src="js/offline-qa.js"></script>
+<script src="js/qa/chat.js"></script>
+<script src="js/qa/knowledge.js"></script>
+<script src="js/qa/lekir.js"></script>
 <script src="js/prayer.js"></script>
 <script src="js/link.js"></script>
 <script src="js/camera.js"></script>

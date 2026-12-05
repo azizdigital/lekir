@@ -27,6 +27,11 @@ jobs:
       - name: MediaPipe (muka & isyarat tangan) untuk offline
         run: ./scripts/vendor-mediapipe.sh
 
+      - name: Maklumat binaan (versi pada splash)
+        run: |
+          printf "/* Ditulis oleh GitHub Actions */\nwindow.LEKIR_BUILD = { version: '1.1.%s', build: '%s', date: '%s' };\n" "${{ github.run_number }}" "${GITHUB_SHA::7}" "$(date -u +%F)" > app/js/build.js
+          cat app/js/build.js
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
@@ -47,7 +52,7 @@ jobs:
           LEKIR_KEYSTORE_PASS: ${{ secrets.LEKIR_SIGN_PASS }}
           LEKIR_KEY_ALIAS: lekir
           LEKIR_KEY_PASS: ${{ secrets.LEKIR_SIGN_PASS }}
-          LEKIR_VERSION: 1.0.${{ github.run_number }}
+          LEKIR_VERSION: 1.1.${{ github.run_number }}
         run: gradle -p android assembleRelease --stacktrace
 
       - name: Namakan APK
@@ -62,8 +67,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Lekir 1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
+          name: Lekir 1.1.${{ github.run_number }}
           body: |
             APK Lekir untuk Android 8 ke atas. Muat turun `Lekir.apk` di phone dan pasang.
             Hub PC: lihat folder `hub/` dalam repo (npm install, npm start).

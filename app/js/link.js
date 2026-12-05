@@ -12,7 +12,7 @@
     supported: !!((L.native && L.native.linkConnect) || L.electron),
     connected: false,
     hubName: '',
-    stats: null, media: null, deck: null, apps: null, peers: 0,
+    stats: null, media: null, deck: null, apps: null, skills: [], peers: 0,
     on(t, fn) { (subs[t] = subs[t] || []).push(fn); },
     send(obj) {
       if (!K.connected) return false;
@@ -71,7 +71,7 @@
     switch (msg.t) {
       case 'welcome':
         K.hubName = msg.hub && msg.hub.name || L.S.hub.name;
-        K.deck = msg.deck || null; K.apps = msg.apps || null; K.peers = msg.peers || 1;
+        K.deck = msg.deck || null; K.apps = msg.apps || null; K.skills = Array.isArray(msg.skills) ? msg.skills : []; K.peers = msg.peers || 1;
         if (msg.shared) {
           let changed = false;
           ['geminiKey', 'groqKey', 'userName', 'liveVoice'].forEach(k => { if (msg.shared[k] && !L.S[k]) { L.S[k] = msg.shared[k]; changed = true; } });

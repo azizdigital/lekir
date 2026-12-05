@@ -45,7 +45,7 @@ Permintaan dengan `reqId` dibalas dengan `{t:'reply', reqId, ok, text?, error?, 
 
 | t | Medan |
 |---|---|
-| `welcome` | `hub{name,version}`, `shared{userName,liveVoice,geminiKey?,groqKey?}`, `deck`, `apps`, `memory{facts}`, `peers` |
+| `welcome` | `hub{name,version}`, `shared{userName,liveVoice,geminiKey?,groqKey?}`, `deck`, `apps`, `memory{facts}`, `peers`, `skills[{name,description}]` |
 | `stats` | `cpu`, `ram`, `battery`, `charging`, `vol`, `mic` (setiap 5 s) |
 | `media` | `title`, `artist`, `status`, `app` |
 | `deck` | `deck{pages[{id,name,buttons[{id,label,icon,say,state}]}]}` |

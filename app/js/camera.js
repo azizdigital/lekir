@@ -6,7 +6,7 @@
   const canvas = document.createElement('canvas');
   let stream = null, vision = null, faceDet = null, gestDet = null, loop = 0, lastFaceW = 0, lastSeen = 0, tick = 0;
   let gestLast = '', gestCount = 0, gestFiredAt = 0; const owners = new Set();
-  const LOCAL = './vendor/mediapipe';
+  const LOCAL = new URL('vendor/mediapipe', document.baseURI).href;   // import() dalam skrip klasik ikut URL skrip, jadi guna URL mutlak
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
   const MODEL_FACE = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
   const MODEL_GEST = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';

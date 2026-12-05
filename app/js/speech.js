@@ -101,7 +101,7 @@
     speak(text, opts = {}) {
       stopFlag = false;
       text = (text || '').trim(); if (!text) return Promise.resolve();
-      const lang = opts.lang || L.S.lang, rate = opts.rate || L.S.rate, pitch = opts.pitch || L.S.pitch;
+      const lang = opts.lang || (L.i18n && L.i18n.guess(text) === 'en' && /^ms/i.test(L.S.lang) ? 'en-US' : L.S.lang), rate = opts.rate || L.S.rate, pitch = opts.pitch || L.S.pitch;
       TTS.speaking = true; L.face.talking = true;
       const done = () => { TTS.speaking = false; L.face.talking = false; };
       if (L.native) {

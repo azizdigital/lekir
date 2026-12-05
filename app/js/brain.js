@@ -36,7 +36,7 @@
     const base = [
       `You are ${L.S.botName}, a small desk companion robot living in the owner's phone. Your face is a pair of animated eyes. You chat with your owner${who}, answer questions, look things up and help with daily life, prayer times, reminders and the owner's PC.`,
       `Personality: ${PERSONALITY[L.S.personality] || PERSONALITY.campur}`,
-      'Language: reply in the language mix the owner uses: casual Malaysian Malay, English, or a natural mix of both (and Mandarin, Tamil or Arabic when the owner speaks them or asks for a translation). Use Malaysian Malay words and spelling, never Indonesian.',
+      'Language: reply in the language mix the owner uses: casual Malaysian Malay, English, or a natural mix of both (and Mandarin, Tamil or Arabic when the owner speaks them or asks for a translation). Use Malaysian Malay words and spelling, never Indonesian.' + (L.S.uiLang === 'en' ? ' The owner chose an English interface, so default to English when unsure.' : ''),
       'Replies are spoken aloud: keep them short (1 to 3 sentences, about 60 words at most unless asked for detail), plain text, no markdown, no lists, no emoji, no URLs. Say numbers and times naturally.',
       'When asked to do something, acknowledge briefly ("Beres!", "Okay bos!") and say in one short sentence what you did.',
       'Only claim you did something (set a reminder, controlled the PC, sent an email) when the tool result says it worked.',
@@ -122,6 +122,14 @@
   function local(text) {
     const t = text.toLowerCase().trim();
     let m;
+    if (/\b(reboot|restart|reset)\s+(your\s+|ur\s+|semula\s+)?(memory|memori|system|sistem|otak|brain)\b|\breboot\s+(diri|awak|kau)\b/.test(t)) {
+      setTimeout(() => L.app.rebootMemory(), 60);
+      return { text: '', emotion: 'surprised', silent: true };
+    }
+    if ((m = text.trim().match(/^(?:lekir[, ]+)?(?:tolong\s+)?(?:ingat|simpan)\s+(?:secara\s+)?rahsia[,:]?\s+(?:yang\s+|bahawa\s+)?(.{3,})$/i) || text.trim().match(/^(?:lekir[, ]+)?remember\s+(?:this\s+)?secretly[,:]?\s+(?:that\s+)?(.{3,})$/i))) {
+      L.tasks.remember(m[1], true);
+      return { text: /^remember/i.test(text.trim().replace(/^lekir[, ]+/i, '')) ? 'Saved secretly on this phone. It will never be sent to any AI.' : 'Disimpan secara rahsia dalam phone ini. Ia tak akan dihantar ke mana-mana AI.', emotion: 'wink' };
+    }
     if (/(pukul berapa|jam berapa|what time is it|what's the time)/.test(t)) return { text: `Sekarang pukul ${L.fmtTime12(new Date())}.`, emotion: 'happy' };
     if (/(hari ni hari apa|hari ini hari apa|tarikh hari ini|tarikh hari ni|what day is it|what'?s the date)/.test(t)) return { text: `Hari ini ${L.fmtDate(new Date())}.`, emotion: 'happy' };
     if ((m = t.match(/(?:bila|pukul berapa)\s+(?:waktu\s+)?(subuh|zohor|zuhur|asar|maghrib|isyak|isya|jumaat)/)) || /waktu solat/.test(t)) {
@@ -229,15 +237,19 @@
     /* soalan → {text, emotion} */
     async ask(text, opts = {}) {
       const quick = opts.skipLocal ? null : local(text);
+      if (quick && quick.text) quick.text = L.t(quick.text);
       if (quick) { remember('user', text); if (quick.text) remember('assistant', `[${quick.emotion}] ${quick.text}`); return quick; }
-      if (!L.online()) return { text: friendly({}), emotion: 'sad' };
+      /* bank jawapan offline: sentiasa dicuba dulu (pilihan pemilik), AI hanya jika tiada padanan */
+      const qa = !opts.image && !opts.skipLocal && L.qa ? L.qa.match(text) : null;
+      if (qa) { remember('user', text); remember('assistant', `[${qa.emotion}] ${qa.text}`); L.usage && L.usage('offline'); return { text: qa.text, emotion: qa.emotion, offline: true }; }
+      if (!L.online()) return { text: L.t(friendly({})), emotion: 'sad' };
       const preferClaude = /\b(tanya|guna)\s+claude\b|\bask claude\b/i.test(text);
       remember('user', opts.image ? text + ' [gambar dari kamera]' : text);
       const sys = systemPrompt('classic');
       let msgs = history.map(m => ({ role: m.role, content: m.content }));
       let out;
       try { out = await chain(msgs, sys, opts.image, preferClaude); }
-      catch (e) { history.pop(); saveHistory(); return { text: friendly(e), emotion: 'sad', error: true }; }
+      catch (e) { history.pop(); saveHistory(); return { text: L.t(friendly(e)), emotion: 'sad', error: true }; }
       let reply = parseReply(out.raw);
       /* jalankan alat; jika perlu, tanya sekali lagi dengan keputusan */
       if (reply.actions.length) {

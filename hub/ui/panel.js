@@ -37,7 +37,7 @@ function show(tab) {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab === 'pair') loadQr();
   if (tab === 'deck') loadDeck();
-  if (tab === 'claude') { loadClaude(); loadJobs(); }
+  if (tab === 'claude') { loadClaude(); loadSkills(); loadJobs(); }
   if (tab === 'meet') loadMeet();
   if (tab === 'memory') loadMemory();
   if (tab === 'settings') loadSettings();
@@ -192,7 +192,16 @@ async function loadClaude(force) {
   const s = await safe(() => call('claude:status'));
   $('claudeStatus').innerHTML = s && s.installed ? `<span class="dot" style="display:inline-block"></span> Claude Code ${esc(s.version)} <span class="small muted">(${esc(s.path || '')})</span>` : 'Claude Code belum dijumpai di PC ini.';
 }
-$('btnClaudeRecheck').onclick = () => loadClaude(true);
+async function loadSkills() {
+  if (!cfg) cfg = await safe(() => call('config'));
+  $('skillsOn').checked = !cfg.claude || cfg.claude.skills !== false;
+  const list = await safe(() => call('skills:list')) || [];
+  const SRC = { 'claude.ai': 'akaun claude.ai', personal: 'peribadi', plugin: 'plugin' };
+  $('skillList').innerHTML = list.length ? list.map(k => `<div class="item"><div class="grow"><b>${esc(k.name)}</b> <span class="small muted">· ${esc(SRC[k.source] || k.source)}</span><small>${esc(String(k.description || '').slice(0, 180))}</small></div></div>`).join('')
+    : '<p class="muted small">Tiada skill dijumpai lagi. Skill akaun claude.ai akan muncul selepas Claude Code log masuk dengan akaun awak dan dibuka sekali.</p>';
+}
+$('skillsOn').onchange = async () => { cfg.claude = Object.assign({}, cfg.claude, { skills: $('skillsOn').checked }); await safe(() => call('setConfig', { claude: cfg.claude }), $('skillsOn').checked ? 'Lekir boleh guna skill' : 'Skill dimatikan untuk Lekir'); };
+$('btnClaudeRecheck').onclick = () => { loadClaude(true); loadSkills(); };
 $('btnClaudeSetup').onclick = async () => { const r = await safe(() => call('claude:setup')); if (r) { $('claudeA').textContent = r.lines.join('\n'); toast(r.ok ? 'Claude Code disambungkan dengan Lekir' : 'Ada langkah yang gagal, lihat di bawah', !r.ok); } };
 $('btnClaudeAsk').onclick = async () => {
   const q = $('claudeQ').value.trim(); if (!q) return;
@@ -260,6 +269,7 @@ async function loadSettings() {
   $('gmailUser').value = cfg.gmailUser || ''; $('obsUrl').value = cfg.obsUrl || '';
   $('hubName').value = cfg.name || ''; $('sharedName').value = (cfg.shared || {}).userName || '';
   $('distract').value = (cfg.focus.distract || []).map(s => s.trim()).join(', ');
+  $('hubLang').value = cfg.uiLang === 'en' ? 'en' : 'ms';
   $('startFace').checked = !!cfg.startFace; $('autoStart').checked = !!status.autoStart;
   for (const k of ['geminiKey', 'groqKey', 'gmailPass', 'obsPass']) { const el = $('sec-' + k); el.value = ''; el.placeholder = status.secrets[k] ? '•••••••• (sudah disimpan; isi untuk tukar)' : el.placeholder.replace(/^•.*$/, ''); }
 }
@@ -289,6 +299,18 @@ function logLine(e) { return `<div class="${esc(e.level)}"><time>${new Date(e.at
 async function loadLogs() { const l = await safe(() => call('logs')) || []; $('logList').innerHTML = l.map(logLine).join(''); $('logList').scrollTop = 1e9; }
 window.hub.on('log', e => { const el = $('logList'); el.insertAdjacentHTML('beforeend', logLine(e)); while (el.children.length > 400) el.firstChild.remove(); el.scrollTop = 1e9; });
 window.hub.on('busy', b => { if (b.what === 'dev') toast(b.on ? `Claude Code sedang ubah ${b.repo}…` : `Claude Code selesai dengan ${b.repo}`); });
+
+/* ---------- bahasa panel ---------- */
+async function setLang(l, save) {
+  window.panelI18n.set(l);
+  $('langMs').classList.toggle('on', l !== 'en'); $('langEn').classList.toggle('on', l === 'en');
+  if ($('hubLang')) $('hubLang').value = l === 'en' ? 'en' : 'ms';
+  if (save) { if (cfg) cfg.uiLang = l; await safe(() => call('setConfig', { uiLang: l })); }
+}
+$('langMs').onclick = () => setLang('ms', true);
+$('langEn').onclick = () => setLang('en', true);
+$('hubLang').onchange = () => setLang($('hubLang').value, true);
+call('config').then(c => { cfg = cfg || c; setLang((c && c.uiLang) || 'ms', false); }).catch(() => {});
 
 loadStatus();
 setInterval(loadStatus, 15000);

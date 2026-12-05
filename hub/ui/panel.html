@@ -21,6 +21,7 @@
   </nav>
   <div class="side-foot">
     <button id="btnFace" class="btn ghost wide">Muka Lekir di PC</button>
+    <div class="row gap center" data-noi18n><button id="langMs" class="btn ghost small">BM</button><button id="langEn" class="btn ghost small">EN</button></div>
     <small id="netBadge" class="badge">…</small>
   </div>
 </aside>
@@ -111,6 +112,10 @@
         </ol>
         <div class="row gap"><button id="btnClaudeSetup" class="btn">Sambungkan Claude Code dengan Lekir</button><button id="btnClaudeRecheck" class="btn ghost">Semak semula</button></div>
         <p class="small muted">Pelan Claude Pro untuk kegunaan peribadi awak sahaja. Jangan kongsi hub ini dengan orang lain.</p>
+        <h2 class="mt">Skill Claude</h2>
+        <label class="check"><input type="checkbox" id="skillsOn"> Benarkan Lekir guna skill Claude awak</label>
+        <p class="small muted">Termasuk skill akaun claude.ai yang disalin oleh Claude Code ke PC ini, skill dalam ~/.claude/skills, dan skill dari plugin Claude Code.</p>
+        <div id="skillList" class="list"></div>
         <h2 class="mt">Cuba tanya</h2>
         <div class="row"><input id="claudeQ" placeholder="Contoh: terangkan apa itu MCP dalam 3 ayat"><button id="btnClaudeAsk" class="btn">Tanya</button></div>
         <pre id="claudeA" class="out"></pre>
@@ -186,6 +191,7 @@
         <label class="field">Alamat WebSocket <input id="obsUrl"></label>
         <label class="field">Kata laluan OBS <input id="sec-obsPass" type="password" placeholder="Tools › WebSocket Server Settings"></label>
         <h2 class="mt">Umum</h2>
+        <label class="field">Bahasa panel <select id="hubLang"><option value="ms">Bahasa Melayu</option><option value="en">English</option></select></label>
         <label class="field">Nama hub <input id="hubName"></label>
         <label class="field">Nama awak (untuk phone baharu) <input id="sharedName"></label>
         <label class="field">Perkataan gangguan untuk mod fokus <input id="distract"></label>
@@ -204,6 +210,7 @@
 </main>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form method="dialog"><p id="dlgText"></p><input id="dlgInput"><div class="row gap" style="justify-content:flex-end"><button value="cancel" class="btn ghost">Batal</button><button value="ok" class="btn">OK</button></div></form></dialog>
+<script src="panel-i18n.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

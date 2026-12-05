@@ -14,8 +14,9 @@ const { forPhone } = require('./deck-default');
 const { search } = require('./search');
 const { OBS_TEXT } = require('./obs');
 const ai = require('./ai');
+const skills = require('./skills');
 
-const VERSION = '1.0.0';
+const VERSION = require('../package.json').version;
 const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
@@ -173,7 +174,8 @@ class Hub extends EventEmitter {
     client.send({
       t: 'welcome', hub: { name: cfg.name, version: VERSION },
       shared, deck: this.phoneDeck(), apps: cfg.apps || null,
-      memory: { facts: cfg.memory.facts || [] }, peers: this.clients.size
+      memory: { facts: cfg.memory.facts || [] }, peers: this.clients.size,
+      skills: cfg.claude && cfg.claude.skills !== false ? skills.forPhone() : []
     });
     if (this.lastStats) client.send(this.lastStats);
   }

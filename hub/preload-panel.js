@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const CALLS = ['status', 'config', 'setConfig', 'setSecret', 'qr', 'rotateToken', 'regenCert', 'kick', 'block', 'unblock', 'logs', 'say', 'command',
   'deck:get', 'deck:save', 'deck:reset', 'deck:press', 'obs:scenes', 'pc:test', 'pc:apps',
-  'claude:status', 'claude:ask', 'claude:setup', 'email:test',
+  'claude:status', 'skills:list', 'claude:ask', 'claude:setup', 'email:test',
   'whisper:status', 'whisper:install', 'whisper:list', 'whisper:transcribe', 'whisper:summarise',
   'jobs:list', 'jobs:add', 'jobs:remove', 'jobs:toggle', 'jobs:run', 'memory:get', 'memory:remove',
   'open', 'openUrl', 'copy', 'face', 'autoStart', 'quit'];
