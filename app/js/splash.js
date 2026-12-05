@@ -25,10 +25,15 @@
 #lkSplash .credit b{color:var(--lk);text-shadow:0 0 14px var(--lk)}
 #lkSplash .hello{position:absolute;left:0;right:0;top:70%;transform:translateY(-50%);text-align:center;font-size:clamp(14px,3.4vmin,24px);letter-spacing:.4em;color:var(--lk);opacity:0;transition:opacity .5s;text-shadow:0 0 14px var(--lk)}
 #lkSplash .skip{position:absolute;right:22px;top:20px;font-size:10px;letter-spacing:.2em;opacity:.45}
-@media (orientation:landscape) and (max-height:520px){#lkSplash .log{bottom:auto;top:24vh;left:4vw}}
-@media (orientation:portrait){#lkSplash .log{left:50%;transform:translateX(-50%);bottom:auto}}
+#lkSplash .log.stack{left:50%;transform:translateX(-50%)}
+@media (max-width:520px){#lkSplash .skip{top:auto;right:0;left:0;text-align:center;bottom:calc(3.2vh + 26px)}}
 `;
   let busy = null;
+  function fmtLine(l) {
+    if (l.length === 1) return esc(l[0]);
+    const [label, value, state] = l, dots = '.'.repeat(Math.max(2, 24 - label.length));
+    return `> ${esc(label)} ${dots} <span class="${esc(state || 'ok')}">${esc(value)}</span>`;
+  }
 
   function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -96,10 +101,9 @@
       const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
       if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const t = getT(), land = W > H && H < 520;
-      const port = H > W * 1.15;
-      const cx = land ? W * 0.64 : W / 2, cy = land ? H * 0.57 : port ? H * 0.36 : H * 0.47, R = Math.min(W, H) * (land ? 0.27 : port ? 0.3 : 0.27);
-      geo.cx = cx; geo.cy = cy; geo.R = R; geo.W = W; geo.H = H; geo.land = land; geo.port = port;
+      const t = getT();
+      /* kedudukan gelang dikira oleh layout() supaya tidak menindan tulisan */
+      const cx = geo.cx || W / 2, cy = geo.cy || H / 2, R = geo.R || Math.min(W, H) * 0.25;
       x.clearRect(0, 0, W, H);
       /* grid */
       x.globalAlpha = 0.07; x.strokeStyle = hex; x.lineWidth = 1;
@@ -197,15 +201,39 @@
       const start = performance.now(), T = () => (performance.now() - start) / 1000;
       let logo = null;
       if (o.logo) { logo = new Image(); logo.src = o.logo; }
-      const geo = {}; const stopDraw = draw(cv, color, T, igniteAt, total, geo, logo);
+      const geo = {};
+      /* ukur saiz log penuh sekali (log bertambah baris demi baris) */
+      log.style.visibility = 'hidden'; log.innerHTML = all.map(l => fmtLine(l)).join('\n');
+      const logW = log.offsetWidth, logH = log.offsetHeight; log.innerHTML = ''; log.style.visibility = '';
+      const topEl = root.querySelector('.top');
+      function layout() {
+        const W = root.clientWidth, H = root.clientHeight, gap = 14;
+        const top = topEl.offsetTop + topEl.offsetHeight + gap, barTop = pct.offsetTop - gap;
+        const helloH = 34, pad = Math.max(14, W * 0.04);
+        let outer, cx, cy, side = false;
+        if (W >= H * 1.05) {
+          const rightStart = pad + logW + 28, areaW = W - rightStart - pad, areaH = barTop - top;
+          if (areaW >= 170) {
+            side = true; outer = Math.min(areaW / 2, areaH / 2); cx = rightStart + areaW / 2; cy = top + areaH / 2;
+            log.classList.remove('stack'); log.style.left = pad + 'px'; log.style.top = top + 6 + 'px';
+            hello.style.cssText += `;left:${pad}px;right:auto;text-align:left;transform:none;top:${top + 6 + logH + 16}px`;
+          }
+        }
+        if (!side) {
+          const avail = barTop - top - helloH - logH - 26;
+          outer = Math.max(40, Math.min(W / 2 - pad, avail / 2)); cx = W / 2; cy = top + outer;
+          log.classList.add('stack'); log.style.left = ''; log.style.top = (cy + outer + 8 + helloH + 10) + 'px';
+          hello.style.cssText += `;left:0;right:0;text-align:center;transform:none;top:${cy + outer + 8}px`;
+        }
+        geo.cx = cx; geo.cy = cy; geo.R = Math.max(24, (outer - 14) / 1.2);
+      }
+      layout();
+      window.addEventListener('resize', layout);
+      const stopDraw = draw(cv, color, T, igniteAt, total, geo, logo);
       const stopSound = o.sound === false ? () => {} : bootSound(audio(), total, lineTimes, igniteAt);
       const shown = [];
       let done = false, tick = 0;
-      const fmt = l => {
-        if (l.length === 1) return esc(l[0]);
-        const [label, value, state] = l, dots = '.'.repeat(Math.max(2, 24 - label.length));
-        return `> ${esc(label)} ${dots} <span class="${esc(state || 'ok')}">${esc(value)}</span>`;
-      };
+      const fmt = l => fmtLine(l);
       const step = () => {
         const t = T();
         all.forEach((l, i) => { if (!shown[i] && t >= lineTimes[i]) { shown[i] = true; log.innerHTML = all.filter((_, j) => shown[j]).map(fmt).join('\n'); } });
@@ -213,16 +241,12 @@
         bar.firstChild.style.width = p + '%'; pct.textContent = p + '%';
         if (t > igniteAt * 0.55) root.querySelector('.credit').style.opacity = 1;
         if (t > igniteAt + 0.5) hello.style.opacity = 1;
-        if (geo.R) {
-          if (geo.land) { hello.style.top = (log.offsetTop + log.offsetHeight + 18) + 'px'; hello.style.left = log.offsetLeft + 'px'; hello.style.right = 'auto'; hello.style.textAlign = 'left'; hello.style.transform = 'none'; }
-          else hello.style.top = (geo.cy + geo.R * 1.3) + 'px';
-          if (geo.port) log.style.top = (geo.cy + geo.R * 1.28 + 40) + 'px';
-        }
         if (t >= total) finish(); else tick = requestAnimationFrame(step);
       };
       const finish = () => {
         if (done) return; done = true; cancelAnimationFrame(tick);
         root.classList.add('hide'); stopSound();
+        window.removeEventListener('resize', layout);
         setTimeout(() => { stopDraw(); root.remove(); busy = null; resolve(); }, 480);
       };
       root.addEventListener('click', finish);
