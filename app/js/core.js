@@ -30,7 +30,7 @@
     lang: 'ms-MY',
     mainMode: 'live',                      // live | classic
     liveModel: 'gemini-2.5-flash-native-audio-preview-12-2025',
-    liveVoice: 'Puck',
+    liveVoice: 'Charon',
     liveIdleSec: 25,
     geminiKey: '', groqKey: '', claudeKey: '',
     geminiModel: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile', claudeModel: 'claude-sonnet-5-5',

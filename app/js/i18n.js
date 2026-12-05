@@ -49,7 +49,7 @@
     /* --- settings --- */
     'Bahasa / Language': 'Language / Bahasa', 'Rupa': 'Look', 'Identiti': 'Identity', 'Otak AI': 'AI brain', 'Suara & Mod Live': 'Voice & Live mode', 'Kamera': 'Camera', 'Solat & cuaca': 'Prayer & weather',
     'Hub PC': 'PC Hub', 'Terjemah offline': 'Offline translation', 'Penggunaan hari ini': 'Usage today', 'Data': 'Data',
-    'Tukar gaya ikut masa (HUD siang, minimal malam)': 'Change look by time (HUD by day, minimal at night)', 'Warna mata': 'Eye colour', 'Ikut gaya': 'Match look', 'Hijau': 'Green', 'Kuning': 'Yellow', 'Merah jambu': 'Pink', 'Ungu': 'Purple', 'Putih': 'White',
+    'Tukar gaya ikut masa (HUD siang, minimal malam)': 'Change look by time (HUD by day, minimal at night)', 'Warna mata': 'Eye colour', 'Ikut gaya': 'Match look', 'Hijau': 'Green', 'Hijau Lekir': 'Lekir green', 'Hijau lembut': 'Soft green', 'Kuning': 'Yellow', 'Merah jambu': 'Pink', 'Ungu': 'Purple', 'Putih': 'White',
     'Lindungi skrin OLED (anjak sedikit setiap 2 minit)': 'Protect OLED screen (shift slightly every 2 minutes)', 'Malapkan skrin bila idle': 'Dim screen when idle', 'Tidur waktu malam (11 malam – 6 pagi), skrin gelap': 'Sleep at night (11 pm – 6 am), dark screen',
     'Tunjuk jam selepas idle (saat)': 'Show clock after idle (seconds)', 'Nama robot (juga wake word)': 'Robot name (also the wake word)', 'Nama awak': 'Your name', 'Personaliti': 'Personality',
     'Campur (ikut situasi)': 'Mixed (by situation)', 'Ceria & kelakar': 'Cheerful & funny', 'Tenang & sopan': 'Calm & polite', 'Nakal sikit': 'A bit cheeky', 'Nama phone ini': 'This phone\'s name', 'Contoh: P30 Meja kerja. Dipapar di Hub PC.': 'Example: P30 Desk. Shown in the PC Hub.',
@@ -69,6 +69,8 @@
     'minit Live': 'Live minutes', 'soalan Gemini': 'Gemini questions', 'soalan Groq': 'Groq questions', 'soalan Claude': 'Claude questions', 'carian': 'searches', 'jawapan offline': 'offline answers',
     'Benarkan jalan di belakang (bateri)': 'Allow background running (battery)', 'Jadikan Lekir skrin utama': 'Make Lekir the home screen', 'Kebenaran app': 'App permissions',
     'Huawei: Settings › Apps › Launch › Lekir › "Manage manually", hidupkan ketiga-tiga suis.': 'Huawei: Settings › Apps › Launch › Lekir › "Manage manually", turn on all three switches.', 'Ulang setup': 'Run setup again', 'Padam sejarah sembang': 'Delete chat history',
+    'Charon · lelaki, tenang': 'Charon · male, calm', 'Puck · lelaki, ceria': 'Puck · male, upbeat', 'Fenrir · lelaki, bersemangat': 'Fenrir · male, excitable', 'Orus · lelaki, tegas': 'Orus · male, firm',
+    'Kore · perempuan, tegas': 'Kore · female, firm', 'Aoede · perempuan, santai': 'Aoede · female, breezy', 'Leda · perempuan, muda': 'Leda · female, youthful', 'Zephyr · perempuan, ceria': 'Zephyr · female, bright',
     /* --- setup --- */
     'Saya robot companion awak. Mari kita kenal dulu.': 'I am your companion robot. Let us get to know each other.', 'Nama saya (awak panggil nama ni untuk sembang)': 'My name (call this name to chat)',
     'Pilih rupa saya': 'Choose my look', 'Boleh tukar bila-bila masa, atau suruh saya: "tukar gaya HUD".': 'You can change it anytime, or tell me: "change style to HUD".', 'Bagi saya otak': 'Give me a brain',
@@ -206,7 +208,7 @@
   }
 
   /* teka bahasa teks (untuk suara TTS): 'en' atau 'ms' */
-  const EN_W = new Set(['the', 'is', 'are', 'you', 'your', 'i', 'it', 'to', 'and', 'of', 'in', 'for', 'with', 'that', 'this', 'what', 'have', 'will', 'can', 'my', 'we', 'be', 'was', 'not', 'at', 'on', 'do', 'good', 'time', 'now', 'today', 'please', 'okay']);
+  const EN_W = new Set(['all', 'online', 'system', 'systems', 'operational', 'ready', 'the', 'is', 'are', 'you', 'your', 'i', 'it', 'to', 'and', 'of', 'in', 'for', 'with', 'that', 'this', 'what', 'have', 'will', 'can', 'my', 'we', 'be', 'was', 'not', 'at', 'on', 'do', 'good', 'time', 'now', 'today', 'please', 'okay']);
   const MS_W = new Set(['saya', 'awak', 'kau', 'dan', 'yang', 'ini', 'itu', 'untuk', 'dengan', 'tak', 'nak', 'dah', 'ada', 'boleh', 'apa', 'hari', 'kita', 'ke', 'di', 'pukul', 'sekarang', 'lagi', 'ya', 'je', 'la', 'pun', 'dalam', 'akan', 'sudah', 'tidak', 'mahu', 'jangan', 'selamat', 'waktu', 'minit']);
   function guess(text) {
     let en = 0, ms = 0;

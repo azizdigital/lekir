@@ -14,7 +14,8 @@
     resumeListening(reason) { paused.delete(reason); scheduleWake(); },
     ask: (text, source) => handleInput(text, source || 'typed'),
     splash: (kind) => playSplash(kind),
-    rebootMemory: () => rebootMemory()
+    rebootMemory: () => rebootMemory(),
+    activate: () => activate()
   };
 
   /* ---------------- splash HUD ---------------- */
@@ -41,8 +42,8 @@
   }
   function playSplash(kind) {
     const name = (L.S.userName || '').trim();
-    const hello = kind === 'reboot' ? 'MEMORY ONLINE' : (name ? `HELLO, ${name.toUpperCase()}` : 'HELLO');
-    const p = window.LekirSplash ? window.LekirSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || '#3CF0D2', ms: 5000 }) : Promise.resolve();
+    const hello = kind === 'reboot' ? 'MEMORY ONLINE' : (name ? `ASSALAMUALAIKUM, ${name.toUpperCase()}` : 'ASSALAMUALAIKUM');
+    const p = window.LekirSplash ? window.LekirSplash.play({ version: L.version, build: L.build !== 'dev' ? L.build : '', lines: splashLines(kind), hello, mode: kind || 'boot', color: L.S.eyeColor || '#8CFF1A', logo: 'icons/logo.png', ms: 5000 }) : Promise.resolve();
     setTimeout(() => { const c = $('bootCover'); if (c) c.remove(); }, 300);
     return p;
   }
@@ -118,7 +119,18 @@
   }
 
   /* ---------------- mulakan perbualan ---------------- */
+  /* "Lekir, activate": ayat online + kesan HUD ringkas */
+  async function activate() {
+    if (mode === 'live') L.live.stop();
+    L.tts.stop(); activity(); mode = 'talk'; refreshStatus();
+    L.sound.chirp('wake'); setTimeout(() => L.sound.chirp('done'), 250);
+    F.setEmotion('excited', 4000);
+    const line = L.brain.activationLine();
+    U.bubble('', line); await L.tts.speak(line, { lang: 'en-US' }); U.bubble(null, null, 4000);
+    mode = 'idle'; scheduleWake();
+  }
   async function startConversation(firstText) {
+    if (firstText && L.brain.isActivate(firstText)) return activate();
     activity(); L.stt.stop(); clearTimeout(wakeTimer);
     const brief = L.tasks.briefIfNeeded();
     if (brief) { mode = 'talk'; refreshStatus(); F.setEmotion('happy', 4000); U.bubble('', brief); await L.tts.speak(brief); U.bubble(null, null, 3000); }
@@ -157,6 +169,7 @@
   /* ---------------- mod biasa: soal → jawab ---------------- */
   async function handleInput(text, source) {
     text = (text || '').trim(); if (!text || busy) return;
+    if (L.brain.isActivate(text)) return activate();
     if (mode === 'live') { L.live.sendText(text); U.bubble(text, ''); return; }
     busy = true; activity(); L.stt.stop(); L.tts.stop();
     mode = 'think'; F.thinkingDots = true; refreshStatus(); U.bubble(text, '');
@@ -326,8 +339,7 @@
     if (L.S.camera || L.S.gestures) L.camera.start('main');
     L.link.connect();
     mode = 'talk'; L.sound.chirp('wake'); F.setEmotion('excited', 2500);
-    const g = [`Hai${L.S.userName ? ' ' + L.S.userName : ''}! ${L.S.botName} dah bangun.`, `Assalamualaikum${L.S.userName ? ' ' + L.S.userName : ''}! Apa kita nak buat hari ni?`][Math.floor(Math.random() * 2)];
-    const gt = L.t(g); U.bubble('', gt); await L.tts.speak(gt); U.bubble(null, null, 3000);
+    const gt = L.brain.activationLine(); U.bubble('', gt); await L.tts.speak(gt, { lang: 'en-US' }); U.bubble(null, null, 3000);
     mode = 'idle'; U.showControls(); scheduleWake();
   }
   U.applyLook();

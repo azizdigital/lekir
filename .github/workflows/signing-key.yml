@@ -1,0 +1,73 @@
+name: Jana kunci tandatangan APK (kata laluan sendiri)
+
+# Guna SEKALI sahaja, sebelum pasang APK kali pertama:
+# 1. Settings › Secrets and variables › Actions › LEKIR_SIGN_PASS = kata laluan pilihan awak (8-10 aksara pun boleh)
+# 2. Actions › "Jana kunci tandatangan APK" › Run workflow › taip YA
+# Kunci baharu dijana di GitHub dengan kata laluan awak, disulitkan, dan APK dibina semula.
+# AMARAN: menjana kunci baharu selepas APK dipasang bermaksud APK seterusnya perlu buang Lekir lama dulu.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Taip YA untuk jana kunci baharu dengan kata laluan dalam LEKIR_SIGN_PASS'
+        required: true
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Semak
+        env:
+          SIGN_PASS: ${{ secrets.LEKIR_SIGN_PASS }}
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "YA" ]; then echo "::error::Taip YA (huruf besar) untuk teruskan."; exit 1; fi
+          if [ -z "$SIGN_PASS" ]; then echo "::error::Rahsia LEKIR_SIGN_PASS belum diset (Settings › Secrets and variables › Actions)."; exit 1; fi
+          if [ ${#SIGN_PASS} -lt 6 ]; then echo "::error::Kata laluan mesti sekurang-kurangnya 6 aksara."; exit 1; fi
+          echo "Panjang kata laluan: ${#SIGN_PASS} aksara"
+
+      - name: Adakah kunci sedia ada sudah guna kata laluan ini?
+        id: check
+        env:
+          SIGN_PASS: ${{ secrets.LEKIR_SIGN_PASS }}
+        run: |
+          if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/signing/lekir.jks.enc -out "$RUNNER_TEMP/old.jks" -pass env:SIGN_PASS 2>/dev/null \
+             && keytool -list -keystore "$RUNNER_TEMP/old.jks" -storepass "$SIGN_PASS" -alias lekir >/dev/null 2>&1; then
+            echo "same=1" >> "$GITHUB_OUTPUT"
+            echo "::notice::Kunci sedia ada sudah guna kata laluan ini. Tiada kunci baharu dijana."
+          else
+            echo "same=0" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f "$RUNNER_TEMP/old.jks"
+
+      - name: Jana kunci baharu dan sulitkan
+        if: steps.check.outputs.same == '0'
+        env:
+          SIGN_PASS: ${{ secrets.LEKIR_SIGN_PASS }}
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/lekir.jks" -storetype PKCS12 -alias lekir -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$SIGN_PASS" -keypass "$SIGN_PASS" -dname "CN=Lekir, O=Aziz Mohamad, C=MY"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -in "$RUNNER_TEMP/lekir.jks" -out android/signing/lekir.jks.enc -pass env:SIGN_PASS
+          rm -f "$RUNNER_TEMP/lekir.jks"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/signing/lekir.jks.enc
+          git commit -m "Kunci tandatangan APK baharu (kata laluan pemilik)"
+          git push
+
+      - name: Bina APK semula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android.yml --ref main && echo "::notice::APK sedang dibina semula. Semak tab Actions › Bina APK Lekir."

@@ -7,17 +7,18 @@
 #lkSplash{position:fixed;inset:0;z-index:9999;background:#02070A;color:#CFFCF4;overflow:hidden;font-family:Rajdhani,"Segoe UI",Roboto,sans-serif;opacity:1;transition:opacity .45s;user-select:none;-webkit-user-select:none;cursor:pointer}
 #lkSplash.hide{opacity:0;pointer-events:none}
 #lkSplash canvas{position:absolute;inset:0;width:100%;height:100%}
-#lkSplash .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(60,240,210,.05) 0 1px,transparent 1px 3px);pointer-events:none;mix-blend-mode:screen}
+#lkSplash .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(140,255,26,.045) 0 1px,transparent 1px 3px);pointer-events:none;mix-blend-mode:screen}
 #lkSplash .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75));pointer-events:none}
 #lkSplash .corner{position:absolute;width:26px;height:26px;border:2px solid var(--lk);opacity:.8}
 #lkSplash .c1{top:14px;left:14px;border-right:0;border-bottom:0}#lkSplash .c2{top:14px;right:14px;border-left:0;border-bottom:0}
 #lkSplash .c3{bottom:14px;left:14px;border-right:0;border-top:0}#lkSplash .c4{bottom:14px;right:14px;border-left:0;border-top:0}
 #lkSplash .top{position:absolute;top:18px;left:0;right:0;text-align:center;letter-spacing:.35em}
 #lkSplash .title{font-size:clamp(22px,5.2vmin,44px);font-weight:600;color:var(--lk);text-shadow:0 0 18px var(--lk)}
+#lkSplash .acr{font-size:clamp(8px,1.9vmin,12px);letter-spacing:.28em;color:var(--lk);opacity:.85;margin:6px auto 0;max-width:92vw;line-height:1.5}
 #lkSplash .ver{font-family:ui-monospace,Consolas,"Roboto Mono",monospace;font-size:clamp(10px,2.2vmin,14px);letter-spacing:.2em;opacity:.75;margin-top:2px}
-#lkSplash .log{position:absolute;left:5vw;bottom:15vh;font-family:ui-monospace,Consolas,"Roboto Mono",monospace;font-size:clamp(9px,2.1vmin,13px);line-height:1.55;white-space:pre;color:#9FEFE2;text-shadow:0 0 6px rgba(60,240,210,.5)}
+#lkSplash .log{position:absolute;left:5vw;bottom:15vh;font-family:ui-monospace,Consolas,"Roboto Mono",monospace;font-size:clamp(9px,2.1vmin,13px);line-height:1.55;white-space:pre;color:#C9F7B8;text-shadow:0 0 6px rgba(140,255,26,.35)}
 #lkSplash .log .ok{color:var(--lk)}#lkSplash .log .warn{color:#FFC857}#lkSplash .log .off{color:#6F8C93}
-#lkSplash .bar{position:absolute;left:50%;transform:translateX(-50%);bottom:10vh;width:min(60vw,420px);height:4px;background:rgba(60,240,210,.15);border-radius:2px;overflow:hidden}
+#lkSplash .bar{position:absolute;left:50%;transform:translateX(-50%);bottom:10vh;width:min(60vw,420px);height:4px;background:rgba(140,255,26,.15);border-radius:2px;overflow:hidden}
 #lkSplash .bar i{display:block;height:100%;width:0;background:var(--lk);box-shadow:0 0 12px var(--lk)}
 #lkSplash .pct{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10vh + 9px);font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.2em;opacity:.7}
 #lkSplash .credit{position:absolute;left:0;right:0;bottom:3.2vh;text-align:center;letter-spacing:.32em;font-size:clamp(11px,2.6vmin,17px);font-weight:600;color:#E9FFFB;opacity:0;transition:opacity .6s}
@@ -87,7 +88,7 @@
   }
 
   /* ---------- lukisan HUD ---------- */
-  function draw(cv, color, getT, igniteAt, total, geo) {
+  function draw(cv, color, getT, igniteAt, total, geo, logo) {
     const x = cv.getContext('2d'); let raf = 0, alive = true;
     const hex = color;
     function frame() {
@@ -97,7 +98,7 @@
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = getT(), land = W > H && H < 520;
       const port = H > W * 1.15;
-      const cx = land ? W * 0.62 : W / 2, cy = land ? H * 0.54 : port ? H * 0.36 : H * 0.47, R = Math.min(W, H) * (land ? 0.3 : port ? 0.3 : 0.27);
+      const cx = land ? W * 0.64 : W / 2, cy = land ? H * 0.57 : port ? H * 0.36 : H * 0.47, R = Math.min(W, H) * (land ? 0.27 : port ? 0.3 : 0.27);
       geo.cx = cx; geo.cy = cy; geo.R = R; geo.W = W; geo.H = H; geo.land = land; geo.port = port;
       x.clearRect(0, 0, W, H);
       /* grid */
@@ -130,7 +131,19 @@
       }
       /* mata */
       const ig = Math.max(0, Math.min(1, (t - igniteAt) / 0.35));
-      if (ig > 0) {
+      if (ig > 0 && logo && logo.complete && logo.naturalWidth) {
+        /* logo Lekir menyala di tengah gelang */
+        const flick = t - igniteAt < 0.35 ? (Math.random() > 0.3 ? 1 : 0.35) : 1;
+        const sc = 0.82 + 0.18 * (1 - Math.pow(1 - ig, 3)), S = R * 1.72 * sc;
+        x.save(); x.shadowColor = hex; x.shadowBlur = 40 * ig; x.globalAlpha = flick * ig;
+        x.drawImage(logo, -S / 2, -S / 2, S, S); x.restore();
+        const fl = Math.max(0, 1 - (t - igniteAt) / 0.6);
+        if (fl > 0) {
+          const bloom = x.createRadialGradient(0, 0, 0, 0, 0, R * 1.5);
+          bloom.addColorStop(0, 'rgba(255,255,255,.85)'); bloom.addColorStop(0.25, hex + 'aa'); bloom.addColorStop(1, hex + '00');
+          x.shadowBlur = 0; x.globalAlpha = fl * 0.5; x.fillStyle = bloom; x.beginPath(); x.arc(0, 0, R * 1.5, 0, Math.PI * 2); x.fill();
+        }
+      } else if (ig > 0) {
         const flick = t - igniteAt < 0.35 ? (Math.random() > 0.35 ? 1 : 0.3) : 1;
         const blink = (t - igniteAt > 1.0 && t - igniteAt < 1.12) ? 0.12 : 1;
         const ew = R * 0.3, eh = R * 0.42 * ig * blink, gap = R * 0.26, look = Math.sin((t - igniteAt) * 2.2) * R * 0.05 * (t - igniteAt > 0.5 ? 1 : 0);
@@ -159,7 +172,7 @@
   function play(o = {}) {
     if (busy) return busy;
     const total = (o.ms || 5000) / 1000, igniteAt = total * 0.7;
-    const color = o.color || '#3CF0D2';
+    const color = o.color || '#8CFF1A';
     const lines = o.lines || [];
     busy = new Promise(resolve => {
       if (!document.getElementById('lkSplashCss')) { const st = el('style'); st.id = 'lkSplashCss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -170,7 +183,7 @@
       const cv = el('canvas'); root.appendChild(cv);
       root.appendChild(el('div', 'scan')); root.appendChild(el('div', 'vig'));
       ['c1', 'c2', 'c3', 'c4'].forEach(c => root.appendChild(el('div', 'corner ' + c)));
-      root.appendChild(el('div', 'top', `<div class="title">LEKIR&nbsp;OS</div><div class="ver">VERSION ${esc(o.version || '1.0')}${o.build ? ' · BUILD ' + esc(o.build) : ''}</div>`));
+      root.appendChild(el('div', 'top', `<div class="title">LEKIR&nbsp;OS</div><div class="acr">LOGICAL ENGINE FOR KNOWLEDGE, INTELLIGENCE &amp; REASONING</div><div class="ver">VERSION ${esc(o.version || '1.0')}${o.build ? ' · BUILD ' + esc(o.build) : ''}</div>`));
       const log = el('div', 'log'); root.appendChild(log);
       const bar = el('div', 'bar', '<i></i>'); root.appendChild(bar); const pct = el('div', 'pct', '0%'); root.appendChild(pct);
       const hello = el('div', 'hello', esc(o.hello || 'SYSTEM READY')); root.appendChild(hello);
@@ -179,10 +192,12 @@
       document.body.appendChild(root);
 
       const head = o.mode === 'reboot' ? ['> MEMORY CORE REBOOT REQUESTED', '> AUTHORIZATION ........ GRANTED'] : ['> BOOT SEQUENCE INITIATED'];
-      const all = head.map(h => [h]).concat(lines.map(l => l)).concat([[o.mode === 'reboot' ? '> REBOOT COMPLETE' : '> ALL SYSTEMS NOMINAL']]);
+      const all = head.map(h => [h]).concat(lines.map(l => l)).concat([[o.mode === 'reboot' ? '> REBOOT COMPLETE' : '> ALL SYSTEMS OPERATIONAL']]);
       const span = igniteAt - 0.4, lineTimes = all.map((_, i) => 0.35 + i * (span - 0.35) / Math.max(1, all.length - 1));
       const start = performance.now(), T = () => (performance.now() - start) / 1000;
-      const geo = {}; const stopDraw = draw(cv, color, T, igniteAt, total, geo);
+      let logo = null;
+      if (o.logo) { logo = new Image(); logo.src = o.logo; }
+      const geo = {}; const stopDraw = draw(cv, color, T, igniteAt, total, geo, logo);
       const stopSound = o.sound === false ? () => {} : bootSound(audio(), total, lineTimes, igniteAt);
       const shown = [];
       let done = false, tick = 0;
@@ -199,8 +214,8 @@
         if (t > igniteAt * 0.55) root.querySelector('.credit').style.opacity = 1;
         if (t > igniteAt + 0.5) hello.style.opacity = 1;
         if (geo.R) {
-          hello.style.top = (geo.cy + geo.R * 1.28) + 'px';
-          if (geo.land) hello.style.left = (geo.cx - geo.W / 2) * 2 + 'px';
+          if (geo.land) { hello.style.top = (log.offsetTop + log.offsetHeight + 18) + 'px'; hello.style.left = log.offsetLeft + 'px'; hello.style.right = 'auto'; hello.style.textAlign = 'left'; hello.style.transform = 'none'; }
+          else hello.style.top = (geo.cy + geo.R * 1.3) + 'px';
           if (geo.port) log.style.top = (geo.cy + geo.R * 1.28 + 40) + 'px';
         }
         if (t >= total) finish(); else tick = requestAnimationFrame(step);

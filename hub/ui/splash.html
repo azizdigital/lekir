@@ -11,7 +11,7 @@
   /* data dari main.js melalui hash: { version, lines, hello } */
   let d = {};
   try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
-  window.LekirSplash.play({ version: d.version, lines: d.lines || [], hello: d.hello || 'HUB ONLINE', ms: 5000 }).then(() => window.close());
+  window.LekirSplash.play({ version: d.version, lines: d.lines || [], hello: d.hello || 'HUB ONLINE', logo: '../../app/icons/logo.png', color: '#8CFF1A', ms: 5000 }).then(() => window.close());
 </script>
 </body>
 </html>

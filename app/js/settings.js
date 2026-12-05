@@ -2,9 +2,9 @@
 (function () {
   'use strict';
   const L = window.L, $ = L.$;
-  const VOICES = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Zephyr'];
-  const COLORS = [['', 'Ikut gaya'], ['#33E6FF', 'Cyan'], ['#3CF0D2', 'Teal'], ['#7CFFB2', 'Hijau'], ['#FFD23F', 'Kuning'], ['#FF7AB6', 'Merah jambu'], ['#B48CFF', 'Ungu'], ['#FFFFFF', 'Putih']];
-  const LOOKS = [['minimal', 'Minimal', '#05070A', '#33E6FF'], ['hud', 'HUD', '#03080B', '#3CF0D2'], ['pixel', 'Pixel', '#120E22', '#7CFFB2']];
+  const VOICES = [['Charon', 'Charon · lelaki, tenang'], ['Puck', 'Puck · lelaki, ceria'], ['Fenrir', 'Fenrir · lelaki, bersemangat'], ['Orus', 'Orus · lelaki, tegas'], ['Kore', 'Kore · perempuan, tegas'], ['Aoede', 'Aoede · perempuan, santai'], ['Leda', 'Leda · perempuan, muda'], ['Zephyr', 'Zephyr · perempuan, ceria']];
+  const COLORS = [['', 'Ikut gaya'], ['#33E6FF', 'Cyan'], ['#3CF0D2', 'Teal'], ['#8CFF1A', 'Hijau Lekir'], ['#7CFFB2', 'Hijau lembut'], ['#FFD23F', 'Kuning'], ['#FF7AB6', 'Merah jambu'], ['#B48CFF', 'Ungu'], ['#FFFFFF', 'Putih']];
+  const LOOKS = [['minimal', 'Minimal', '#05070A', '#33E6FF'], ['hud', 'HUD', '#020703', '#8CFF1A'], ['pixel', 'Pixel', '#120E22', '#7CFFB2']];
 
   const f = {
     text: (k, label, help, type = 'text') => `<div class="field"><label for="s-${k}">${label}</label><input id="s-${k}" data-k="${k}" type="${type}" value="${L.esc(L.S[k])}">${help ? `<small>${help}</small>` : ''}</div>`,

@@ -34,7 +34,9 @@
   function systemPrompt(mode) {
     const who = L.S.userName ? ` named ${L.S.userName}` : '';
     const base = [
-      `You are ${L.S.botName}, a small desk companion robot living in the owner's phone. Your face is a pair of animated eyes. You chat with your owner${who}, answer questions, look things up and help with daily life, prayer times, reminders and the owner's PC.`,
+      `You are ${L.S.botName}, a small desk companion robot living in the owner's phone. LEKIR stands for "Logical Engine for Knowledge, Intelligence & Reasoning", and the name also honours Hang Lekir, the loyal Malay warrior. You were designed by Aziz Mohamad. Your face is a pair of animated eyes and your logo is a glowing green warrior helmet.`,
+      `If the owner says "activate", "Lekir activate", "Lekir online" or "bangun Lekir", reply with exactly: "${activationLine()}"`,
+      `You chat with your owner${who}, answer questions, look things up and help with daily life, prayer times, reminders and the owner's PC.`,
       `Personality: ${PERSONALITY[L.S.personality] || PERSONALITY.campur}`,
       'Language: reply in the language mix the owner uses: casual Malaysian Malay, English, or a natural mix of both (and Mandarin, Tamil or Arabic when the owner speaks them or asks for a translation). Use Malaysian Malay words and spelling, never Indonesian.' + (L.S.uiLang === 'en' ? ' The owner chose an English interface, so default to English when unsure.' : ''),
       'Replies are spoken aloud: keep them short (1 to 3 sentences, about 60 words at most unless asked for detail), plain text, no markdown, no lists, no emoji, no URLs. Say numbers and times naturally.',
@@ -119,9 +121,16 @@
     const d = new Date(); d.setHours(h, m, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
     return d.getTime();
   }
+  /* ayat "online" Lekir (ketika mula dan bila diaktifkan) */
+  function activationLine() {
+    const n = (L.S.userName || '').trim();
+    return `Assalamualaikum${n ? ' ' + n : ''}. ${String(L.S.botName || 'Lekir').toUpperCase()} is online. All systems operational.`;
+  }
+  const ACTIVATE = /^(?:(?:hey|hei|ok|okay)\s+)?(?:lekir[,.!]?\s*)?(?:activate|aktifkan|aktif|online|system online|systems online|bangun|wake up|power up|boot up)(?:\s+lekir)?[.!]?$/i;
   function local(text) {
     const t = text.toLowerCase().trim();
     let m;
+    if (ACTIVATE.test(t.replace(new RegExp('^' + L.normalize(L.S.botName || 'lekir') + '\\b[, ]*'), 'lekir '))) return { text: activationLine(), emotion: 'excited', activate: true };
     if (/\b(reboot|restart|reset)\s+(your\s+|ur\s+|semula\s+)?(memory|memori|system|sistem|otak|brain)\b|\breboot\s+(diri|awak|kau)\b/.test(t)) {
       setTimeout(() => L.app.rebootMemory(), 60);
       return { text: '', emotion: 'surprised', silent: true };
@@ -218,6 +227,7 @@
   }
 
   const B = L.brain = {
+    activationLine, isActivate: t => ACTIVATE.test(String(t || '').toLowerCase().trim()),
     history: () => history.slice(),
     clear() { history = []; saveHistory(); },
     systemPrompt, context, local, friendly,

@@ -1,7 +1,7 @@
 /* Lekir · gaya. Tiga rupa: minimal, hud, pixel. Latar hitam untuk OLED. */
 :root { --shift-x: 0px; --shift-y: 0px; }
 body[data-look="minimal"] { --eye:#33E6FF; --eye-soft:#0A1E24; --eye-line:#1F6E7C; --bg:#05070A; --panel:#0C1015; --line:#1E252E; --text:#E8EDF2; --muted:#8B95A1; --danger:#FF4F6D; --warn:#FFB547; --ok:#7DFFB0; --font:Inter,system-ui,sans-serif; --display:'Space Grotesk',Inter,sans-serif; --radius:16px; --btn-radius:50%; }
-body[data-look="hud"] { --eye:#3CF0D2; --eye-soft:#061A18; --eye-line:#1F4A45; --bg:#03080B; --panel:#061114; --line:#1C3A37; --text:#D8FFF8; --muted:#7FB8AF; --danger:#FF5C7A; --warn:#FFB547; --ok:#7DFFB0; --font:Rajdhani,system-ui,sans-serif; --display:Rajdhani,system-ui,sans-serif; --radius:2px; --btn-radius:4px; }
+body[data-look="hud"] { --eye:#8CFF1A; --eye-soft:#0E1F06; --eye-line:#3E7A17; --bg:#020703; --panel:#071107; --line:#1D3A16; --text:#E8FFE0; --muted:#8FB884; --danger:#FF5C7A; --warn:#FFB547; --ok:#7DFFB0; --font:Rajdhani,system-ui,sans-serif; --display:Rajdhani,system-ui,sans-serif; --radius:2px; --btn-radius:4px; }
 body[data-look="pixel"] { --eye:#7CFFB2; --eye-soft:#1E1838; --eye-line:#6B5FB0; --bg:#120E22; --panel:#1E1838; --line:#3A3358; --text:#F4F1FF; --muted:#B7AEDB; --danger:#FF7AB6; --warn:#FFD23F; --ok:#7CFFB2; --font:VT323,monospace; --display:Silkscreen,monospace; --radius:0px; --btn-radius:0px; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }

@@ -1,5 +1,9 @@
 # Lekir
 
+<img src="app/icons/icon-192.png" width="96" alt="Logo Lekir">
+
+**LEKIR** — *Logical Engine for Knowledge, Intelligence & Reasoning*, sempena Hang Lekir. Direka oleh **Aziz Mohamad**.
+
 Lekir ialah robot teman di phone Android lama: mata animasi, berbual dalam BM dan English, waktu solat, peringatan, kamera "ini apa?", terjemah, stream deck, dan banyak lagi. **Lekir Hub** di PC Windows memberi kuasa tambahan: kawal PC, Claude Code (pelan Claude Pro awak), transkrip mesyuarat offline dan emel.
 
 ```
@@ -12,6 +16,14 @@ Phone (APK Lekir)  ──wss + sijil dipin──►  Lekir Hub (PC Windows, Elec
 Phone tetap berfungsi sepenuhnya tanpa PC. Hub hanya menambah ciri.
 
 ---
+
+## 0. Sekali sahaja: kunci tandatangan APK (kata laluan sendiri)
+
+1. GitHub repo › **Settings › Secrets and variables › Actions › New repository secret**. Nama: `LEKIR_SIGN_PASS`. Nilai: kata laluan pilihan awak (minimum 6 aksara; 8-10 aksara pun boleh).
+2. Tab **Actions › Jana kunci tandatangan APK › Run workflow**, taip `YA`.
+3. GitHub jana kunci baharu dengan kata laluan awak dan terus bina APK semula. Tunggu "Bina APK Lekir" siap (±5 minit).
+
+Buat ini **sebelum** pasang APK kali pertama. Simpan kata laluan itu baik-baik; awak tak perlu menaipnya lagi kecuali mahu tukar kunci.
 
 ## 1. Pasang Lekir di phone (Huawei P30 atau Android 8+)
 
@@ -93,10 +105,10 @@ Panel Hub › Mesyuarat › **Pasang / muat turun model** (sekali, model `small`
 
 ## 3. Apa yang Lekir boleh buat
 
-- Skrin boot HUD "LEKIR OS" (±5 saat, bunyi boot) dengan versi dan *Designed by Aziz Mohamad*. Cakap "Lekir, reboot your memory" untuk pertunjukan depan kawan (tiada data dipadam).
+- Skrin boot HUD "LEKIR OS" (±5 saat, bunyi boot) dengan logo, maksud LEKIR, versi dan *Designed by Aziz Mohamad*. Lepas boot: "Assalamualaikum Aziz. LEKIR is online. All systems operational." (juga bila cakap "Lekir, activate"). Cakap "Lekir, reboot your memory" untuk pertunjukan depan kawan (tiada data dipadam).
 - UI dalam Bahasa Melayu atau English (Settings › Bahasa / Language; panel Hub: butang BM/EN).
 - 250 soal jawab offline (sembang & emosi, pengetahuan am & Malaysia, cara guna Lekir) dijawab terus tanpa internet. Dicuba dulu sebelum AI dalam mod biasa dan bila menaip; dalam Mod Live, Gemini menjawab terus.
-- Berbual dengan suara (Gemini Live), faham BM + English bercampur. Mod klasik (STT → AI → TTS) sebagai sandaran.
+- Berbual dengan suara (Gemini Live, 8 suara lelaki/perempuan; asal: Charon), faham BM + English bercampur. Mod klasik (STT → AI → TTS) sebagai sandaran.
 - Tiga gaya mata: Minimal, HUD, Pixel. Boleh tukar ikut masa.
 - Waktu solat JAKIM ikut zon, azan, peringatan sebelum waktu, briefing pagi, cuaca.
 - Peringatan, alarm, timer dan Pomodoro dengan suara (berbunyi walaupun skrin tutup).

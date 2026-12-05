@@ -14,7 +14,7 @@
 
   const LOOKS = {
     minimal: { color: '#33E6FF', bg: '#05070A' },
-    hud: { color: '#3CF0D2', bg: '#03080B' },
+    hud: { color: '#8CFF1A', bg: '#020703' },   // hijau logo Lekir
     pixel: { color: '#7CFFB2', bg: '#120E22' }
   };
   const BASE = { w: 1, h: 1, hL: 1, hR: 1, r: 0.32, lookX: 0, lookY: 0, lidTop: 0, lidBot: 0, tilt: 0, scale: 1, offY: 0 };

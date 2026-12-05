@@ -22,7 +22,8 @@ const { Hub, VERSION } = require('./src/server');
 const ai = require('./src/ai');
 
 const APP_DIR = path.join(__dirname, '..', 'app');
-const ICON = path.join(__dirname, 'assets', 'icon-192.png');
+const ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon-192.png');
+const TRAY_ICON = path.join(__dirname, 'assets', 'tray-32.png');
 const HIDDEN = process.argv.includes('--hidden');
 
 app.setName('Lekir Hub');
@@ -64,7 +65,7 @@ function openFace() {
 function toggleFace() { if (face && !face.isDestroyed() && face.isVisible()) face.hide(); else openFace(); }
 
 function buildTray() {
-  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
+  tray = new Tray(nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16 }));
   tray.setToolTip('Lekir Hub');
   const menu = () => Menu.buildFromTemplate([
     { label: 'Buka panel Lekir Hub', click: () => openPanel() },
@@ -122,7 +123,7 @@ async function confirmOnPc(text) {
 }
 
 function notify(title, body) {
-  try { if (Notification.isSupported()) new Notification({ title, body, icon: ICON }).show(); } catch (e) {}
+  try { if (Notification.isSupported()) new Notification({ title, body, icon: path.join(__dirname, 'assets', 'icon-192.png') }).show(); } catch (e) {}
 }
 
 /* ---------- protokol lekir:// untuk muka desktop (origin selamat, localStorage kekal) ---------- */

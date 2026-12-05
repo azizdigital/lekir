@@ -52,7 +52,7 @@ window.hub.on('tab', t => show(t));
 
 /* ---------- mata kecil di sudut ---------- */
 (function eyes() {
-  const c = $('eyes'), x = c.getContext('2d'); let blink = 0, t = 0;
+  const c = $('eyes'); if (!c) return; const x = c.getContext('2d'); let blink = 0, t = 0;
   function draw() {
     t++; if (t % 220 === 0) blink = 8;
     x.clearRect(0, 0, 88, 44);
