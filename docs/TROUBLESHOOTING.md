@@ -42,7 +42,7 @@
 
 **"Cip phone ini tidak menyokong transkrip offline".** Phone bukan arm64 atau tiada ARMv8.2 fp16/dotprod. Lekir tetap merakam; transkrip dibuat di PC bila bersambung.
 
-**Mesyuarat tidak dihantar ke PC.** Pastikan phone bersambung ke Hub (ikon hijau). Senarai di skrin Mesyuarat menunjukkan *Menunggu PC* / *Menghantar %*. Jika sambungan putus semasa menghantar, ia bermula semula secara automatik. Audio di phone hanya dipadam selepas PC sahkan fail disimpan.
+**Mesyuarat tidak dihantar ke PC.** Pastikan phone bersambung ke Hub (ikon hijau). Senarai di skrin Mesyuarat menunjukkan *Menunggu PC* / *Menghantar ke PC %* / *Disimpan di PC ✓*. Jika sambungan putus semasa menghantar, ia bermula semula secara automatik. Audio di phone hanya dipadam selepas PC sahkan fail disimpan.
 
 **Model gagal dimuat turun.** Perlu internet (huggingface.co). Ruang kosong sekurang-kurangnya 300 MB untuk `base`.
 
