@@ -10,3 +10,5 @@ hub/out/
 *.keystore
 .env
 .DS_Store
+android/app/src/main/cpp/whisper.cpp/
+android/app/.cxx/

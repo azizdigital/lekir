@@ -34,6 +34,8 @@ public class Bridge {
     private final TtsHelper tts;
     private final LinkClient link;
     private final TranslateHelper translate;
+    private final WhisperEngine whisper;
+    private final MeetingStore meetings;
     private final OkHttpClient http = new OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build();
 
     Bridge(MainActivity act) {
@@ -42,9 +44,28 @@ public class Bridge {
         this.tts = new TtsHelper(act);
         this.link = new LinkClient(act);
         this.translate = new TranslateHelper(act);
+        this.whisper = new WhisperEngine(act);
+        this.meetings = new MeetingStore(act);
     }
 
-    void shutdown() { speech.destroy(); tts.shutdown(); link.close(); translate.close(); io.shutdownNow(); }
+    void shutdown() { speech.destroy(); tts.shutdown(); link.close(); translate.close(); whisper.shutdown(); io.shutdownNow(); }
+
+    /* ---------- transkrip mesyuarat offline (whisper.cpp) ---------- */
+    @JavascriptInterface public String whisperStatus() { return whisper.status(); }
+    @JavascriptInterface public void whisperDownload(String model) { whisper.download(model); }
+    @JavascriptInterface public boolean whisperDeleteModel(String model) { return whisper.deleteModel(model); }
+    @JavascriptInterface public void whisperChunk(String job, String b64, double offsetSec, String model, String lang, String prompt) { whisper.chunk(job, b64, offsetSec, model, lang, prompt); }
+    @JavascriptInterface public void whisperFile(String job, String meetingId, String model, String lang, String prompt) { whisper.file(job, meetings.file(meetingId), model, lang, prompt); }
+    @JavascriptInterface public void whisperCancel() { whisper.cancel(); }
+    @JavascriptInterface public void whisperRelease() { whisper.release(); }
+
+    /* ---------- audio mesyuarat dalam fail ---------- */
+    @JavascriptInterface public boolean meetOpen(String id) { return meetings.open(id); }
+    @JavascriptInterface public boolean meetAppend(String id, String b64) { return meetings.append(id, b64); }
+    @JavascriptInterface public double meetSize(String id) { return meetings.size(id); }
+    @JavascriptInterface public String meetRead(String id, double offset, int len) { return meetings.read(id, (long) offset, len); }
+    @JavascriptInterface public boolean meetDelete(String id) { return meetings.delete(id); }
+    @JavascriptInterface public String meetList() { return meetings.list(); }
 
     void result(String id, boolean ok, String payload) { act.callJs("onResult", id, ok, payload); }
 

@@ -24,6 +24,12 @@ jobs:
         with:
           node-version: '20'
 
+      - name: whisper.cpp (transkrip mesyuarat offline di phone)
+        run: |
+          git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp android/app/src/main/cpp/whisper.cpp
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          echo "NDK dan CMake sedia"
+
       - name: MediaPipe (muka & isyarat tangan) untuk offline
         run: ./scripts/vendor-mediapipe.sh
 
