@@ -38,7 +38,7 @@
     'Mula rakam mesyuarat? Pastikan semua peserta tahu mesyuarat ini dirakam.': 'Start recording the meeting? Make sure everyone knows it is being recorded.', 'Dibatalkan': 'Cancelled',
     'Rakaman bermula; transkrip di PC.': 'Recording started; transcript on the PC.', 'Rakaman bermula; disimpan dalam phone sehingga PC bersambung.': 'Recording started; kept on the phone until the PC connects.',
     'Tiada kunci Gemini untuk terjemah online': 'No Gemini key for online translation', 'Terjemah offline perlukan APK Lekir': 'Offline translation needs the Lekir APK', 'APK sahaja': 'APK only',
-    'Kamera tidak tersedia': 'Camera unavailable', 'Berfikir…': 'Thinking…', 'Menyambung ke Gemini…': 'Connecting to Gemini…', 'Menunggu jawapan Gemini…': 'Waiting for Gemini…', 'Gemini sedang dengar…': 'Gemini is listening…',
+    'Kamera tidak tersedia': 'Camera unavailable', 'Boleh potong cakap Lekir dengan suara (guna earphone sahaja; dengan speaker phone biar mati)': 'Interrupt Lekir by voice (earphones only; leave off on speaker phone)', 'Berfikir…': 'Thinking…', 'Menyambung ke Gemini…': 'Connecting to Gemini…', 'Menunggu jawapan Gemini…': 'Waiting for Gemini…', 'Gemini sedang dengar…': 'Gemini is listening…',
     'Tiada internet': 'No internet', 'Internet kembali': 'Internet is back', 'Muat turun model transkrip': 'Downloading transcript model', 'Kemas transkrip mesyuarat': 'Refining meeting transcript',
     'Diagnostik': 'Diagnostics', 'Salin log': 'Copy log', 'Tunjuk 30 baris terakhir': 'Show last 30 lines', 'Log disalin. Tampal dalam chat Claude.': 'Log copied. Paste it into the Claude chat.',
     'Tak dapat salin. Tekan "Tunjuk" dan ambil gambar skrin.': 'Could not copy. Tap "Show" and take a screenshot.',

@@ -44,6 +44,7 @@
       ${f.sel('persona', 'Persona', [['lekir', 'Lekir (asal)'], ['british', (L.S.personaBritishName || 'British') + ' · lelaki British, tenang & formal'], ['tactical', (L.S.personaTacticalName || 'Taktikal') + ' · perempuan, tegas & cekap']])}
       ${L.S.persona === 'british' ? f.text('personaBritishName', 'Nama persona ini', 'Nama pilihan awak. Wake word kekal "Lekir".') : ''}
       ${L.S.persona === 'tactical' ? f.text('personaTacticalName', 'Nama persona ini', 'Nama pilihan awak. Wake word kekal "Lekir".') : ''}
+      ${f.sw('liveBargeIn', 'Boleh potong cakap Lekir dengan suara (guna earphone sahaja; dengan speaker phone biar mati)')}
       ${L.S.persona === 'lekir' ? f.sel('liveVoice', 'Suara Mod Live', VOICES) : `<p class="note">Mod Live guna suara ${L.S.persona === 'british' ? 'Charon dengan loghat British' : 'Kore, tegas'}. Mod biasa guna suara offline ${L.S.persona === 'british' ? 'English British lelaki' : 'English British perempuan'} + Bahasa Melayu.</p>`}
       ${isApk ? f.sel('voiceEngine', 'Suara mod biasa', [['lekir', L.persona.offlineReady() ? 'Dalam Lekir (offline, BM + English)' : 'Dalam Lekir (tiada dalam APK ini)'], ['google', 'Enjin Android (Google)']]) : ''}
       ${f.num('liveIdleSec', 'Tutup sesi Live selepas senyap (saat)')}

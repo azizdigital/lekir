@@ -35,6 +35,7 @@
     personaBritishName: 'British', personaTacticalName: 'Taktikal',
     voiceEngine: 'lekir',                  // lekir = suara offline dalam APK | google = enjin TTS Android
     liveIdleSec: 25,
+    liveBargeIn: false,                    // false = mic ditutup masa Lekir bercakap (speaker phone: Gemini tak dengar suara Lekir sendiri)
     geminiKey: '', groqKey: '', claudeKey: '',
     geminiModel: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile', claudeModel: 'claude-sonnet-5-5',
     useHubClaude: true,

@@ -16,15 +16,17 @@ class Cap extends AudioWorkletProcessor {
 registerProcessor('lekir-cap', Cap);`;
 
   let ws = null, ac = null, micStream = null, node = null, src = null, analyser = null, outGain = null;
-  let playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0, camOn = false, netTimer = 0;
+  let playEnd = 0, playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0, camOn = false, netTimer = 0;
   let userText = '', botText = '', state = 'closed';
 
   function setState(s, extra) { state = s; L.emit('live', s, extra); }
   /* ukur kelewatan: bila awak berhenti bercakap -> bila Gemini mula menjawab */
   const B = () => L.busy || { set() {}, clear() {}, flash() {} }, D = (e, d) => L.diag && L.diag.mark(e, d);
   let talking = false, quietSince = 0, userStop = 0, waitTimer = 0, connT0 = 0, firstAudio = true, sentBytes = 0;
+  const gated = () => !L.S.liveBargeIn && (sources.length > 0 || Date.now() - playEnd < 350);
   function onUserLevel(rms) {
     const now = Date.now();
+    if (gated()) { talking = false; quietSince = 0; return; }
     if (rms > 0.04) {
       if (!talking && !sources.length) { talking = true; D('live: awak bercakap'); }
       quietSince = 0;
@@ -32,6 +34,8 @@ registerProcessor('lekir-cap', Cap);`;
       if (!quietSince) quietSince = now;
       else if (now - quietSince > 700) {
         talking = false; userStop = quietSince; firstAudio = true;
+        /* minta Gemini proses sekarang (jangan tunggu bunyi latar senyap) */
+        try { if (ws && ws.readyState === 1 && setupDone) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch (e) {}
         D('live: awak berhenti, tunggu Gemini');
         B().set('liveWait', 'Menunggu jawapan Gemini…'); B().clear('liveHear');
         clearTimeout(waitTimer);
@@ -66,7 +70,9 @@ registerProcessor('lekir-cap', Cap);`;
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: L.persona ? L.persona.liveVoice() : (L.S.liveVoice || 'Charon') } } } },
           systemInstruction: { parts: [{ text: L.brain.systemPrompt('live') + (recent ? '\nRecent conversation:\n' + recent : '') + (opts.greeting ? '\nThe owner just called your name; greet briefly or answer.' : '') }] },
           tools: [{ functionDeclarations: L.tools.declarations() }, { googleSearch: {} }],
-          inputAudioTranscription: {}, outputAudioTranscription: {}
+          inputAudioTranscription: {}, outputAudioTranscription: {},
+          /* kesan awak habis bercakap dengan cepat (jeda 500 ms) */
+          realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500, prefixPaddingMs: 200 } }
         };
         ws.send(JSON.stringify({ setup }));
       };
@@ -164,6 +170,8 @@ registerProcessor('lekir-cap', Cap);`;
     src = ac.createMediaStreamSource(micStream);
     const onPcm = (buf) => {
       if (!ws || ws.readyState !== 1) return;
+      /* speaker phone: semasa Lekir bercakap (+350 ms), hantar senyap supaya Gemini tak dengar suaranya sendiri */
+      if (gated()) buf = new ArrayBuffer(buf.byteLength);
       ws.send(JSON.stringify({ realtimeInput: { audio: { data: L.b64FromBytes(new Uint8Array(buf)), mimeType: 'audio/pcm;rate=16000' } } })); sentBytes += buf.byteLength;
     };
     try {
@@ -217,7 +225,7 @@ registerProcessor('lekir-cap', Cap);`;
     if (state !== 'speaking') setState('speaking');
     s.onended = () => {
       sources = sources.filter(x => x !== s);
-      if (!sources.length) { L.face.talking = false; L.face.level = 0; lastActive = Date.now(); if (LV.active()) setState('listening'); }
+      if (!sources.length) { playEnd = Date.now(); L.face.talking = false; L.face.level = 0; lastActive = Date.now(); if (LV.active()) setState('listening'); }
     };
   }
   function interruptPlayback() {

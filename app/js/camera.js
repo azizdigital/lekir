@@ -156,7 +156,8 @@
   }
 
   function detect() {
-    if (!stream || facing !== 'user' || video.readyState < 2 || document.hidden || !vision || vision === 'loading') return;   // mata ikut muka & isyarat tangan: kamera depan sahaja
+    if (!stream || facing !== 'user' || video.readyState < 2 || document.hidden || !vision || vision === 'loading') return;
+    if (L.live && L.live.active && L.live.active() && tick++ % 5) return;   // Mod Live: kurangkan kerja kamera (CPU untuk audio)   // mata ikut muka & isyarat tangan: kamera depan sahaja
     const t = performance.now(); tick++;
     if (L.S.camera && faceDet && tick % 2 === 0) {
       let r; try { r = faceDet.detectForVideo(video, t); } catch (e) { return; }
