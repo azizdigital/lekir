@@ -4,12 +4,14 @@
   const L = window.L;
   const NAMES = { imsak: 'Imsak', fajr: 'Subuh', syuruk: 'Syuruk', dhuhr: 'Zohor', asr: 'Asar', maghrib: 'Maghrib', isha: 'Isyak' };
   const ORDER = ['imsak', 'fajr', 'syuruk', 'dhuhr', 'asr', 'maghrib', 'isha'];
-  const P = L.prayer = { zone: '', today: [], ready: false };
+  const P = L.prayer = { zone: '', today: [], ready: false, status: 'loading' };   // loading | nocity | offline | ready
+  /* Dalam APK, ambil melalui Java (tiada sekatan CORS WebView) dengan had masa; jangan tergantung selama-lamanya. */
+  const getJSON = async url => { const r = await L.http(url, { native: !!(L.native && L.native.http), timeout: 15000 }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 
   async function geocode() {
     if (L.S.lat != null && L.S.lon != null) return;
     if (!L.S.city) return;
-    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=ms&name=${encodeURIComponent(L.S.city)}`).then(r => r.json());
+    const r = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=ms&name=${encodeURIComponent(L.S.city)}`);
     const p = r.results && r.results[0]; if (!p) throw new Error('city');
     L.S.lat = p.latitude; L.S.lon = p.longitude; L.S.cityLabel = [p.name, p.admin1].filter(Boolean).join(', '); L.save();
   }
@@ -17,30 +19,41 @@
     if (L.S.prayerZone) return L.S.prayerZone;
     await geocode();
     if (L.S.lat == null) return '';
-    const z = await fetch(`https://api.waktusolat.app/zones/${L.S.lat}/${L.S.lon}`).then(r => r.json());
+    const z = await getJSON(`https://api.waktusolat.app/zones/${L.S.lat}/${L.S.lon}`);
     if (z && z.zone) { L.S.prayerZone = z.zone; L.save(); }
     return L.S.prayerZone;
   }
   async function month(zone, y, m) {
     const key = `prayer.${zone}.${y}-${m}`;
     const cached = L.store.get(key, null); if (cached) return cached;
-    const d = await fetch(`https://api.waktusolat.app/v2/solat/${zone}?year=${y}&month=${m}`).then(r => r.json());
+    const d = await getJSON(`https://api.waktusolat.app/v2/solat/${zone}?year=${y}&month=${m}`);
     if (!d || !Array.isArray(d.prayers)) throw new Error('prayer');
     L.store.set(key, d.prayers); return d.prayers;
   }
-  P.load = async () => {
+  let loading = null, retryTimer = 0, retryMs = 30000;
+  P.load = () => loading || (loading = load().finally(() => { loading = null; }));
+  async function load() {
+    clearTimeout(retryTimer);
     try {
-      const zone = await resolveZone(); if (!zone) return;
+      const zone = await resolveZone();
+      if (!zone) { P.status = (L.S.city || L.S.lat != null) ? 'offline' : 'nocity'; L.emit('prayer', P.today); if (P.status === 'offline') throw new Error('zone'); return; }
       P.zone = zone;
       const now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
       const list = await month(zone, y, m);
       const day = list.find(p => p.day === now.getDate()); if (!day) return;
       P.today = ORDER.filter(k => day[k]).map(k => ({ key: k, name: (k === 'dhuhr' && now.getDay() === 5) ? 'Jumaat' : NAMES[k], at: day[k] * 1000 }));
       P.hijri = day.hijri || '';
-      P.ready = true; L.emit('prayer', P.today);
+      P.ready = true; P.status = 'ready'; retryMs = 30000; P.loadedDay = now.getDate(); L.emit('prayer', P.today);
       if (now.getDate() > 24) month(zone, m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1).catch(() => {});
-    } catch (e) { console.warn('prayer', e); }
-  };
+    } catch (e) {
+      console.warn('prayer', e);
+      if (!P.ready) { P.status = P.status === 'nocity' ? 'nocity' : 'offline'; L.emit('prayer', P.today); }
+      /* cuba lagi: 30 s, 1 min, 2 min ... paling lama 10 min */
+      retryTimer = setTimeout(P.load, retryMs); retryMs = Math.min(retryMs * 2, 600000);
+    }
+  }
+  window.addEventListener('online', () => { if (!P.ready) { retryMs = 30000; P.load(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !P.ready) P.load(); });
   P.next = () => {
     const now = Date.now();
     return P.today.find(p => p.at > now && p.key !== 'imsak' && p.key !== 'syuruk') || null;
@@ -65,7 +78,7 @@
       if (now >= p.at && now < p.at + 10 * 60000 && !fired.k.includes(ka)) { fired.k.push(ka); L.emit('prayerTime', p); }
     }
     L.store.set('prayerFired', fired);
-    if (new Date().getDate() !== P.loadedDay) { P.loadedDay = new Date().getDate(); P.load(); }
+    if (new Date().getDate() !== P.loadedDay) { P.loadedDay = new Date().getDate(); P.ready = false; P.load(); }
   }, 15000);
   P.loadedDay = new Date().getDate();
 
@@ -78,7 +91,7 @@
     W.at = Date.now();
     try {
       await geocode(); if (L.S.lat == null) return;
-      const d = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.S.lat}&longitude=${L.S.lon}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=3&timezone=auto`).then(r => r.json());
+      const d = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${L.S.lat}&longitude=${L.S.lon}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=3&timezone=auto`);
       const c = d.current, dl = d.daily, [desc, icon] = WMO(c.weather_code);
       W.now = {
         temp: Math.round(c.temperature_2m), desc, icon, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m),

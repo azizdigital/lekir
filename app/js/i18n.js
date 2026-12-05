@@ -27,7 +27,7 @@
     'Kunci Gemini ditolak untuk Mod Live.': 'The Gemini key was rejected for Live mode.', 'Model Live tidak tersedia. Tukar model dalam Settings.': 'Live model unavailable. Change it in Settings.',
     'Mikrofon tidak dibenarkan.': 'Microphone not allowed.', 'Mod Live tak dapat disambung. Saya guna mod biasa.': 'Could not connect Live mode. Using classic mode.', 'Mod Live terputus.': 'Live mode disconnected.',
     'Eh, geli la!': 'Hey, that tickles!', 'Pening saya!': 'I\'m dizzy!', 'Okay okay, saya bangun!': 'Okay okay, I\'m awake!', 'Ada notifikasi dari PC.': 'There\'s a notification from your PC.',
-    'Ya atau tak?': 'Yes or no?', 'Pomodoro selesai. Tahniah!': 'Pomodoro complete. Well done!', 'Masa tamat!': 'Time\'s up!', 'Selesai untuk hari ini': 'All done for today', 'Memuatkan…': 'Loading…',
+    'Ya atau tak?': 'Yes or no?', 'Pomodoro selesai. Tahniah!': 'Pomodoro complete. Well done!', 'Masa tamat!': 'Time\'s up!', 'Selesai untuk hari ini': 'All done for today', 'Memuatkan…': 'Loading…', 'Tetapkan bandar di Settings': 'Set your city in Settings', 'Tiada internet · cuba lagi sekejap': 'No internet · retrying shortly',
     'Sambung Hub PC untuk butang PC': 'Connect the PC Hub for PC buttons', 'Online · Gemini': 'Online · Gemini', 'Offline · ML Kit': 'Offline · ML Kit', 'Offline tidak tersedia': 'Offline unavailable',
     'Saya:': 'Me:', 'Dia:': 'Them:', 'Henti dan simpan': 'Stop and save', 'Offline · Whisper di PC': 'Offline · Whisper on PC', 'PC tak bersambung · audio disimpan dalam phone': 'PC not connected · audio kept on phone',
     'Transkrip akan muncul di sini.': 'The transcript will appear here.', 'Padam': 'Delete', 'Belum ada ingatan.': 'No memories yet.', 'Tahan butang ini untuk guna': 'Hold this button to use it',
