@@ -35,7 +35,13 @@ class TtsHelper {
     private static int parse(String id) { try { return Integer.parseInt(id); } catch (Exception e) { return -1; } }
 
     /** engine: lekir | google; en: en_male | en_female */
-    void setVoice(String engine, String en) { this.engine = engine == null ? "lekir" : engine; this.enVoice = en == null ? "en_male" : en; }
+    void setVoice(String engine, String en) {
+        this.engine = engine == null ? "lekir" : engine; this.enVoice = en == null ? "en_male" : en;
+        voice.setEnVoice(this.enVoice);
+        if ("lekir".equals(this.engine)) voice.preload(this.enVoice.equals("en_female") ? "en_female" : "en_male");
+    }
+
+    void setBusy(boolean busy) { voice.setPaused(busy); if (busy) voice.stop(); }
 
     boolean offlineAvailable() { return voice.available(); }
 

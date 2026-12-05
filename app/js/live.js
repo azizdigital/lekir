@@ -29,6 +29,8 @@ registerProcessor('lekir-cap', Cap);`;
       if (LV.active()) return;
       if (!L.S.geminiKey) { L.emit('liveError', 'nokey'); return; }
       setState('connecting'); userText = ''; botText = ''; setupDone = false;
+      /* hentikan suara mod biasa & jeda pemuatan model suara offline: CPU untuk audio Live */
+      try { L.tts.stop(); if (L.native && L.native.voiceBusy) L.native.voiceBusy(true); } catch (e) {}
       try { ac = L.sound.unlock(); if (ac.state === 'suspended') await ac.resume(); } catch (e) {}
       const url = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(L.S.geminiKey);
       try { ws = new WebSocket(url); } catch (e) { fail('connect'); return; }
@@ -186,6 +188,7 @@ registerProcessor('lekir-cap', Cap);`;
     L.face.talking = false; L.face.level = 0;
   }
   function cleanup() {
+    try { if (L.native && L.native.voiceBusy) L.native.voiceBusy(false); } catch (e) {}
     clearInterval(idleTimer); clearInterval(levelTimer); clearInterval(videoTimer); videoTimer = 0; if (camOn) { camOn = false; L.camera.stop('live'); L.emit('liveCam', false); }
     interruptPlayback();
     try { node && node.disconnect(); src && src.disconnect(); } catch (e) {}

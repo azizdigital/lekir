@@ -139,7 +139,8 @@
           speakId++; const my = speakId;
           speakResolve = () => { done(); res(); };
           try { L.native.speak(my, text, lang, rate, pitch); } catch (e) { speakResolve = null; done(); res(); }
-          setTimeout(() => { if (speakResolve && speakId === my) { const r = speakResolve; speakResolve = null; r(); } }, 5000 + text.length * 130);
+          /* had masa: lepaskan JS DAN hentikan suara native supaya tiada suara lewat bertindih dengan perbualan seterusnya */
+          setTimeout(() => { if (speakResolve && speakId === my) { const r = speakResolve; speakResolve = null; try { L.native.stopSpeaking(); } catch (e) {} r(); } }, 5000 + text.length * 130);
         });
       }
       if (!window.speechSynthesis) { done(); return Promise.resolve(); }

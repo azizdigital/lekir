@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,9 +35,16 @@ class VoiceEngine {
     private static final String DATA_VER = "1";
     private final MainActivity act;
     private final AssetManager am;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Map<String, OfflineTts> loaded = new HashMap<>();
-    private Set<Character> msChars;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();          // bercakap
+    private final ExecutorService loader = Executors.newSingleThreadExecutor(r -> {      // muat model: keutamaan rendah
+        Thread t = new Thread(() -> { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run(); }, "lekir-voice-load");
+        t.setDaemon(true); return t;
+    });
+    private final Map<String, OfflineTts> loaded = new ConcurrentHashMap<>();
+    private final Set<String> queued = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private volatile boolean paused;      // Mod Live aktif: jangan guna CPU untuk muat model
+    private volatile String wantEn = "en_male";
+    private volatile Set<Character> msChars;
     private volatile int current = -1;
     private volatile boolean stop;
     private AudioTrack track;
@@ -46,7 +54,9 @@ class VoiceEngine {
 
     VoiceEngine(MainActivity act) {
         this.act = act; this.am = act.getAssets();
-        if (available()) worker.submit(() -> { prepareEspeak(); try { load("ms"); } catch (Throwable e) { Log.w(TAG, "pramuat: " + e); } });   // sediakan awal supaya ayat pertama tak lambat
+        /* Jangan bebankan phone masa app baru dibuka (splash, ucapan, Mod Live): muat model di latar 20 s kemudian.
+           Sebelum model sedia, Lekir guna suara Google supaya tiada kelewatan. */
+        if (available()) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { preload("ms"); preload(wantEn); }, 20000);
     }
 
     boolean available() {
@@ -56,16 +66,39 @@ class VoiceEngine {
         return present;
     }
 
+    /** Mod Live aktif = jeda pemuatan model (CPU untuk audio Live). */
+    void setPaused(boolean p) { paused = p; }
+
+    void setEnVoice(String en) { wantEn = "en_female".equals(en) ? "en_female" : "en_male"; }
+
+    /** muat model di latar (sekali); tunggu jika Mod Live aktif */
+    void preload(String key) {
+        if (!available() || loaded.containsKey(key) || !queued.add(key)) return;
+        loader.submit(() -> {
+            try {
+                while (paused) Thread.sleep(1000);
+                load(key);
+            } catch (Throwable e) { Log.w(TAG, "muat " + key + ": " + e); }
+            finally { queued.remove(key); }
+        });
+    }
+
     /** id = untuk panggilan balik onTts; voice = en_male | en_female untuk ayat English. */
     void speak(int id, String text, String lang, float rate, String enVoice, Runnable fallback) {
+        boolean ms0 = lang == null || lang.startsWith("ms") || lang.startsWith("id");
+        String key0 = ms0 ? "ms" : ("en_female".equals(enVoice) ? "en_female" : "en_male");
+        if (!loaded.containsKey(key0)) {   // model belum sedia: jangan tunggu, guna Google sekarang dan muat di latar
+            stop(); preload(key0); if (fallback != null) act.runOnUiThread(fallback); return;
+        }
         stop = true; current = id;
         worker.submit(() -> {
             if (current != id) return;
             stop = false;
             try {
-                boolean ms = lang == null || lang.startsWith("ms") || lang.startsWith("id");
-                String key = ms ? "ms" : ("en_female".equals(enVoice) ? "en_female" : "en_male");
-                OfflineTts tts = load(key);
+                boolean ms = ms0;
+                String key = key0;
+                OfflineTts tts = loaded.get(key);
+                if (tts == null) throw new IllegalStateException("model " + key + " belum dimuat");
                 /* pecah ayat DULU (model BM tiada tanda baca), kemudian sediakan setiap ayat; jeda pendek antara ayat */
                 List<String> parts = new ArrayList<>();
                 for (String p : TextChunks.split(text, !ms)) { String q = ms ? MalayText.prepare(p, msChars) : p; if (!q.trim().isEmpty()) parts.add(q); }
@@ -96,7 +129,7 @@ class VoiceEngine {
     }
 
     void shutdown() {
-        stop();
+        stop(); loader.shutdownNow();
         worker.submit(() -> { for (OfflineTts t : loaded.values()) t.release(); loaded.clear(); if (track != null) { track.release(); track = null; } });
         worker.shutdown();
     }
@@ -106,20 +139,18 @@ class VoiceEngine {
     private OfflineTts load(String key) throws Exception {
         OfflineTts t = loaded.get(key);
         if (t != null) return t;
-        if (loaded.size() >= 2) {   // simpan paling banyak 2 model dalam memori
-            for (String k : new ArrayList<>(loaded.keySet())) if (!k.equals("ms")) { loaded.remove(k).release(); break; }
-        }
         OfflineTtsConfig c = new OfflineTtsConfig();
         c.model.vits.model = "voices/" + key + "/model.onnx";
         c.model.vits.tokens = "voices/" + key + "/tokens.txt";
         if (!key.equals("ms")) c.model.vits.dataDir = prepareEspeak();
-        c.model.numThreads = 4;
+        c.model.numThreads = 2;   // 2 teras besar Kirin 980; selebihnya untuk UI & audio
         c.maxNumSentences = 1;
         long t0 = System.currentTimeMillis();
         t = new OfflineTts(am, c);
         Log.i(TAG, "model " + key + " dimuat dalam " + (System.currentTimeMillis() - t0) + " ms");
         if (key.equals("ms")) msChars = readTokens("voices/ms/tokens.txt");
         loaded.put(key, t);
+        act.callJs("onTts", "ready", key);
         return t;
     }
 

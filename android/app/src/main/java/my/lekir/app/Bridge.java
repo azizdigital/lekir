@@ -82,6 +82,8 @@ public class Bridge {
     @JavascriptInterface public void stopSpeaking() { main.post(tts::stop); }
     @JavascriptInterface public void setVoice(String engine, String enVoice) { tts.setVoice(engine, enVoice); }
     @JavascriptInterface public boolean offlineVoice() { return tts.offlineAvailable(); }
+    /** Mod Live aktif: hentikan suara offline dan jeda pemuatan model supaya CPU untuk audio Live */
+    @JavascriptInterface public void voiceBusy(boolean busy) { tts.setBusy(busy); }
 
     /* ---------- skrin & getaran ---------- */
     @JavascriptInterface public void setKeepAwake(boolean on) {
