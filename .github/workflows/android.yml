@@ -62,7 +62,12 @@ jobs:
         run: gradle -p android assembleRelease --stacktrace
 
       - name: Namakan APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk Lekir.apk
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Lekir.apk
+          echo "Pustaka native dalam APK:"; unzip -l Lekir.apk | grep -E 'lib/arm64-v8a/.*\.so' || true
+          unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/liblekirwhisper.so' || { echo "::error::liblekirwhisper.so tiada dalam APK"; exit 1; }
+          if unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/libomp.so'; then :; elif readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep -q 'libomp'; then echo "::error::liblekirwhisper.so perlukan libomp.so"; exit 1; fi
+          readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep NEEDED || true
 
       - uses: actions/upload-artifact@v4
         with:

@@ -71,6 +71,21 @@
     'Huawei: Settings › Apps › Launch › Lekir › "Manage manually", hidupkan ketiga-tiga suis.': 'Huawei: Settings › Apps › Launch › Lekir › "Manage manually", turn on all three switches.', 'Ulang setup': 'Run setup again', 'Padam sejarah sembang': 'Delete chat history',
     'Charon · lelaki, tenang': 'Charon · male, calm', 'Puck · lelaki, ceria': 'Puck · male, upbeat', 'Fenrir · lelaki, bersemangat': 'Fenrir · male, excitable', 'Orus · lelaki, tegas': 'Orus · male, firm',
     'Kore · perempuan, tegas': 'Kore · female, firm', 'Aoede · perempuan, santai': 'Aoede · female, breezy', 'Leda · perempuan, muda': 'Leda · female, youthful', 'Zephyr · perempuan, ceria': 'Zephyr · female, bright',
+    /* --- mesyuarat offline --- */
+    'Transkrip: Whisper di PC': 'Transcript: Whisper on PC', 'Transkrip: dalam phone (offline)': 'Transcript: on this phone (offline)', 'Rakam sahaja · transkrip kemudian': 'Recording only · transcript later',
+    'Transkrip offline dalam phone ✓': 'Offline transcript on this phone ✓', 'Muat turun model di Settings untuk transkrip offline': 'Download a model in Settings for offline transcripts',
+    '● Merakam': '● Recording', 'Mengemas transkrip': 'Polishing transcript', 'Menunggu PC': 'Waiting for PC', 'Menghantar ke PC': 'Sending to PC', 'PC sedang proses': 'PC is processing',
+    'Disimpan di PC ✓': 'Saved on PC ✓', 'dikemas': 'polished', 'Kemas semula': 'Polish again', 'Hantar ke PC': 'Send to PC', 'Belum ada rakaman.': 'No recordings yet.',
+    'Model transkrip belum dimuat turun': 'Transcript model not downloaded yet', 'Rakaman ini belum disimpan di PC. Padam juga?': 'This recording is not saved on the PC yet. Delete anyway?',
+    'Padam rakaman ini dari phone?': 'Delete this recording from the phone?', 'Mesyuarat': 'Meeting', 'Mesyuarat disimpan di PC ✓': 'Meeting saved on the PC ✓',
+    'Rakaman bermula; transkrip offline dalam phone.': 'Recording started; offline transcript on this phone.', 'Rakaman bermula; audio disimpan dalam phone. Transkrip dibuat kemudian.': 'Recording started; audio kept on the phone. Transcript later.',
+    'Model transkrip sedia ✓': 'Transcript model ready ✓', 'Muat turun model gagal:': 'Model download failed:', 'Memuat turun model transkrip…': 'Downloading transcript model…', 'Padam model transkrip ini dari phone?': 'Delete this transcript model from the phone?',
+    'Transkrip mesyuarat offline': 'Offline meeting transcripts', 'Transkrip offline dalam phone perlukan APK Lekir. Tanpanya, transkrip dibuat oleh Hub PC.': 'Offline transcripts on the phone need the Lekir APK. Without it, the PC Hub makes transcripts.',
+    'Cip phone ini tidak menyokong transkrip offline. Transkrip akan dibuat oleh Hub PC.': 'This phone\'s chip does not support offline transcripts. The PC Hub will make them.', 'Enjin transkrip tiada dalam APK ini. Kemas kini Lekir ke versi terbaharu.': 'The transcript engine is not in this APK. Update Lekir to the latest version.',
+    'tiny · 75 MB · paling laju': 'tiny · 75 MB · fastest', 'base · 142 MB · seimbang (disyorkan)': 'base · 142 MB · balanced (recommended)', 'small · 466 MB · paling tepat, perlahan': 'small · 466 MB · most accurate, slow',
+    'Model transkrip': 'Transcript model', 'Muat turun model ini': 'Download this model', 'Padam model ini': 'Delete this model', 'Muat turun sekali dengan WiFi. Selepas itu transkrip berjalan 100% offline dalam phone.': 'Download once over WiFi. After that, transcripts run 100% offline on the phone.',
+    'Bahasa mesyuarat': 'Meeting language', 'Auto (BM + English bercampur)': 'Auto (mixed Malay + English)', 'Kemas transkrip selepas mesyuarat (lebih tepat, guna bateri)': 'Polish the transcript after the meeting (more accurate, uses battery)',
+    'Hantar ke Hub PC bila bersambung (simpan di PC + minit mesyuarat)': 'Send to the PC Hub when connected (save on PC + meeting minutes)',
     /* --- setup --- */
     'Saya robot companion awak. Mari kita kenal dulu.': 'I am your companion robot. Let us get to know each other.', 'Nama saya (awak panggil nama ni untuk sembang)': 'My name (call this name to chat)',
     'Pilih rupa saya': 'Choose my look', 'Boleh tukar bila-bila masa, atau suruh saya: "tukar gaya HUD".': 'You can change it anytime, or tell me: "change style to HUD".', 'Bagi saya otak': 'Give me a brain',
@@ -101,6 +116,9 @@
   /* corak untuk teks yang ada nilai di dalamnya: [regex BM, ganti English] */
   const P = [
     [/^Hai! Saya (.+)\.$/, 'Hi! I am $1.'],
+    [/^Muat turun model gagal: (.+)$/, 'Model download failed: $1'],
+    [/^(.+) ayat$/, '$1 lines'],
+    [/^([✓○]) tiny · ([✓○]) base · ([✓○]) small(?: · memuat turun (\S+) (\d+%)?)?$/, (m, a, b, c, d, p) => `${a} tiny · ${b} base · ${c} small${d ? ` · downloading ${d} ${p || ''}` : ''}`],
     [/^Panggil "(.+)" bila-bila masa\. Tekan skrin untuk butang, tahan lama untuk menu\. Tapak tangan ke kamera untuk panggil saya\.$/, 'Say "$1" anytime. Tap the screen for buttons, long-press for the menu. Show your palm to the camera to call me.'],
     [/^Hai(?: (.+?))?! (.+) dah bangun\.$/, (m, n, b) => `Hi${n ? ' ' + n : ''}! ${b} is awake.`],
     [/^Assalamualaikum(?: (.+?))?! Apa kita nak buat hari ni\?$/, (m, n) => `Assalamualaikum${n ? ' ' + n : ''}! What shall we do today?`],

@@ -66,6 +66,8 @@
       <p class="note">${hub.token ? `Dipair dengan <b>${L.esc(hub.name || 'PC')}</b> · ${L.link.connected ? 'bersambung' : 'tidak bersambung'}` : 'Belum dipair dengan PC.'}</p>
       ${L.electron ? `<p class="note">Ini muka Lekir di PC: bersambung terus ke Hub ini, tiada pairing diperlukan.</p>` : L.link.supported ? `<div class="row-inline">${f.btn('btnPair', hub.token ? 'Pair semula (imbas QR)' : 'Pair dengan PC (imbas QR)', '')}${hub.token ? f.btn('btnUnpair', 'Putuskan') : ''}</div>`
         : '<p class="note">Sambungan PC perlukan APK Lekir (Chrome sekat PWA daripada bercakap dengan alamat dalam rumah).</p>'}
+      <h3>Transkrip mesyuarat offline</h3>
+      ${isApk ? whisperBlock() : '<p class="note">Transkrip offline dalam phone perlukan APK Lekir. Tanpanya, transkrip dibuat oleh Hub PC.</p>'}
       <h3>Terjemah offline</h3>
       ${isApk ? `<p class="note">Muat turun pakej bahasa (lebih kurang 30MB setiap satu): BM, English, Mandarin, Tamil, Arab.</p>${f.btn('btnTrModels', 'Muat turun pakej bahasa')}` : '<p class="note">Terjemah offline perlukan APK Lekir.</p>'}
       <h3>Penggunaan hari ini</h3>
@@ -77,9 +79,25 @@
       <p class="note">Lekir ${L.version} · ${L.platform}</p>`;
   }
 
+  function whisperBlock() {
+    const W = L.whisperLocal, s = W.status();
+    if (!s || !s.lib) return `<p class="note">${s && s.why === 'cpu' ? 'Cip phone ini tidak menyokong transkrip offline. Transkrip akan dibuat oleh Hub PC.' : 'Enjin transkrip tiada dalam APK ini. Kemas kini Lekir ke versi terbaharu.'}</p>`;
+    const MODELS = [['tiny', 'tiny · 75 MB · paling laju'], ['base', 'base · 142 MB · seimbang (disyorkan)'], ['small', 'small · 466 MB · paling tepat, perlahan']];
+    const st = m => s.models[m] && s.models[m].ready ? '✓' : '○';
+    return `<p class="note" id="whStatus">${MODELS.map(([m]) => `${st(m)} ${m}`).join(' · ')}${s.downloading ? ` · memuat turun ${L.esc(s.downloading)} ${s.pct >= 0 ? s.pct + '%' : ''}` : ''}</p>
+      ${f.sel('meetModel', 'Model transkrip', MODELS)}
+      <div class="row-inline">${f.btn('btnWhDl', 'Muat turun model ini')}${s.models[L.S.meetModel] && s.models[L.S.meetModel].ready ? f.btn('btnWhDel', 'Padam model ini') : ''}</div>
+      <small class="note">Muat turun sekali dengan WiFi. Selepas itu transkrip berjalan 100% offline dalam phone.</small>
+      ${f.sel('meetLang', 'Bahasa mesyuarat', [['auto', 'Auto (BM + English bercampur)'], ['ms', 'Bahasa Melayu'], ['en', 'English']])}
+      ${f.sw('meetRefine', 'Kemas transkrip selepas mesyuarat (lebih tepat, guna bateri)')}
+      ${f.sw('meetSendToPc', 'Hantar ke Hub PC bila bersambung (simpan di PC + minit mesyuarat)')}`;
+  }
+  L.on('whisperDl', () => { if (L.ui.screen && L.ui.screen() === 'settings') render(); });
+
   function apply(k) {
     if (['look', 'lookByTime', 'eyeColor'].includes(k)) L.ui.applyLook();
     if (k === 'uiLang') { L.i18n.set(L.S.uiLang); render(); }
+    if (k === 'meetModel') render();
     if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.save(); L.weather.load(true); L.prayer.load(); }
     if (k === 'prayerZone') L.prayer.load();
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
@@ -103,6 +121,8 @@
     if (id === 'btnPair') { const d = await L.camera.scanQR(); if (!d) return; const o = L.link.parsePair(d); if (!o) { L.ui.toast('QR ini bukan QR Lekir Hub'); return; } L.link.pair(o); L.ui.toast('Menyambung ke ' + (o.n || 'PC') + '…'); setTimeout(render, 3000); }
     if (id === 'btnUnpair' && await L.ui.confirm('Putuskan pairing dengan PC?')) { L.link.unpair(); render(); }
     if (id === 'btnTrModels') { L.ui.toast('Memuat turun pakej bahasa…', 8000); try { const r = await L.translate.downloadModels(); L.ui.toast('Siap: ' + Object.entries(r).map(([k, v]) => `${k}${v ? '✓' : '✗'}`).join(' ')); } catch (er) { L.ui.toast(er.message); } }
+    if (id === 'btnWhDl') { L.whisperLocal.download(L.S.meetModel); L.ui.toast(L.t('Memuat turun model transkrip…'), 4000); setTimeout(render, 800); }
+    if (id === 'btnWhDel' && await L.ui.confirm(L.t('Padam model transkrip ini dari phone?'))) { L.whisperLocal.remove(L.S.meetModel); render(); }
     if (id === 'btnTtsSettings') L.native.openSettings('tts');
     if (id === 'btnBattery') L.native.openSettings('battery');
     if (id === 'btnLauncher') L.native.openSettings('launcher');

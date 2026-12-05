@@ -108,7 +108,18 @@ select { height: 44px; border-radius: 12px; border: 1px solid var(--line); backg
 #audioBar .ctl { width: 36px; height: 36px; }
 .meet-top { display: flex; align-items: center; gap: 16px; margin: 10px 0; }
 #meetTime { font-family: var(--display); font-size: 22px; color: var(--danger); }
-.meet-log { flex: 1; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+.meet-body { flex: 1; display: flex; gap: 16px; min-height: 0; }
+@media (orientation: portrait) { .meet-body { flex-direction: column; } .meet-list { max-height: 38vh; } }
+.meet-log { flex: 2; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+.meet-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.meet-item { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 10px 12px; font-size: 13.5px; }
+.meet-item.sel { border-color: var(--eye); }
+.meet-item b { display: block; font-size: 14.5px; }
+.meet-item .st { color: var(--muted); font-size: 12.5px; }
+.meet-item .st.ok { color: var(--ok); } .meet-item .st.warn { color: var(--warn); }
+.meet-item .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.meet-item .acts button { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+.meet-item .acts button.danger { color: var(--danger); }
 .seg { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; } .seg time { color: var(--muted); font-size: 12.5px; width: 52px; flex: none; }
 .pill-btn { height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--eye); color: #001018; font-size: 15px; font-weight: 600; cursor: pointer; }
 .pill-btn.ghost { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 400; }

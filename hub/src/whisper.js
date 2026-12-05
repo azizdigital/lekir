@@ -118,27 +118,39 @@ class Whisper extends EventEmitter {
   }
 
   /* ---------- sesi rakaman dari phone ---------- */
-  start({ id, title, device }) {
-    if (this.sessions.has(id)) return this.sessions.get(id);
-    const name = `${util.stamp()} ${util.safeName(title || 'Mesyuarat')}`;
+  /* upload = rakaman penuh dari phone (selepas mesyuarat, mungkin sudah ada transkrip dari phone) */
+  start({ id, title, device, upload, startedAt, clientKey }) {
+    if (this.sessions.has(id)) { if (!upload) return this.sessions.get(id); this.abort({ id }); }
+    const when = startedAt ? new Date(+startedAt) : new Date();
+    const name = `${util.stamp(isNaN(when) ? new Date() : when)} ${util.safeName(title || 'Mesyuarat')}`;
     const dir = paths.ensure(paths.docs('Mesyuarat'));
     const tmp = paths.ensure(paths.file('rakaman'));
-    const s = { id, title: title || 'Mesyuarat', device, name, dir, pcmFile: path.join(tmp, id + '.pcm'), pending: [], pendingLen: 0, total: 0, segStart: 0, segments: [], lastSeq: -1, stopped: false };
+    const s = { id, title: title || 'Mesyuarat', device, name, dir, pcmFile: path.join(tmp, String(id).replace(/[^\w.-]/g, '_') + '.pcm'), pending: [], pendingLen: 0, total: 0, segStart: 0, segments: [], lastSeq: -1, stopped: false, upload: !!upload, clientKey };
     fs.writeFileSync(s.pcmFile, Buffer.alloc(0));
     this.sessions.set(id, s);
-    this.log(`Rakam mula: ${s.title} (${device || 'phone'})`);
-    if (!this.ready()) this.emit('notice', { id, text: 'Whisper belum dipasang di PC. Audio tetap disimpan; transkrip boleh dibuat kemudian dari panel Hub.' });
+    this.log(`${upload ? 'Terima rakaman' : 'Rakam mula'}: ${s.title} (${device || 'phone'})`);
+    if (!upload && !this.ready()) this.emit('notice', { id, text: 'Whisper belum dipasang di PC. Audio tetap disimpan; transkrip boleh dibuat kemudian dari panel Hub.' });
     return s;
   }
+  /* pulangkan seq yang diterima (untuk pengakuan muat naik), atau null */
   chunk({ id, seq, data }) {
-    const s = this.sessions.get(id); if (!s || s.stopped) return;
-    if (typeof seq === 'number' && seq <= s.lastSeq) return; // ulangan
+    const s = this.sessions.get(id); if (!s || s.stopped) return null;
+    if (typeof seq === 'number' && seq <= s.lastSeq) return seq; // ulangan: akui sahaja
+    if (s.upload && typeof seq === 'number' && seq !== s.lastSeq + 1) return null; // tertinggal: phone akan hantar semula
     s.lastSeq = typeof seq === 'number' ? seq : s.lastSeq + 1;
     const b = Buffer.from(data || '', 'base64');
-    if (!b.length) return;
+    if (!b.length) return s.lastSeq;
     fs.appendFileSync(s.pcmFile, b);
-    s.pending.push(b); s.pendingLen += b.length; s.total += b.length / 2;
-    if (s.pendingLen >= SEG_SEC * RATE * 2) this.cut(s);
+    s.total += b.length / 2;
+    if (!s.upload) { s.pending.push(b); s.pendingLen += b.length; if (s.pendingLen >= SEG_SEC * RATE * 2) this.cut(s); }
+    return s.lastSeq;
+  }
+  abort({ id }) {
+    const s = this.sessions.get(id); if (!s) return false;
+    s.stopped = true; this.sessions.delete(id);
+    fs.unlink(s.pcmFile, () => {});
+    this.log(`Rakaman separuh dibuang: ${s.title}`);
+    return true;
   }
   /* potong di tempat paling senyap dalam 4 saat terakhir, supaya ayat tak terputus di tengah */
   quietSplit(pcm) {
@@ -168,14 +180,20 @@ class Whisper extends EventEmitter {
       try {
         const segs = await this.transcribeWav(wav, offset);
         s.segments.push(...segs);
-        if (segs.length) this.emit('segments', { id: s.id, segments: segs.map(x => ({ time: x.time, text: x.text })) });
+        if (segs.length) this.emit('segments', { id: s.id, segments: segs.map(x => ({ start: x.start, end: x.end, time: x.time, text: x.text })) });
       } catch (e) { this.log('Whisper: ' + e.message); }
       finally { fs.unlink(wav, () => {}); }
     });
   }
-  async stop({ id }) {
+  async stop({ id, segments }) {
     const s = this.sessions.get(id); if (!s || s.stopped) return null;
-    s.stopped = true; this.cut(s, true);
+    s.stopped = true;
+    if (s.upload) {
+      if (Array.isArray(segments) && segments.length) {
+        s.segments = segments.filter(x => x && x.text).map(x => ({ start: +x.start || 0, end: +x.end || +x.start || 0, time: x.time || util.hms(+x.start || 0), text: String(x.text).slice(0, 2000) }));
+        s.fromPhone = true;
+      } else s.transcribeAll = this.ready();
+    } else this.cut(s, true);
     await this.queue;
     const out = await this.finish(s);
     this.sessions.delete(id);
@@ -186,10 +204,18 @@ class Whisper extends EventEmitter {
     const pcm = fs.readFileSync(s.pcmFile);
     fs.writeFileSync(base + '.wav', Buffer.concat([wavHeader(pcm.length), pcm]));
     fs.unlink(s.pcmFile, () => {});
+    if (s.transcribeAll) {
+      try { s.segments = await (this.queue = this.queue.then(() => this.transcribeWav(base + '.wav', 0))); s.hubTranscribed = true; }
+      catch (e) { this.log('Whisper: ' + e.message); }
+    }
     if (s.segments.length) this.writeText(base, s.title, s.segments);
-    this.log(`Rakam tamat: ${s.title} · ${util.hms(pcm.length / 2 / RATE)} · ${s.segments.length} segmen`);
-    this.emit('done', { id: s.id, title: s.title, file: s.segments.length ? base + '.txt' : base + '.wav', segments: s.segments.length, seconds: pcm.length / 2 / RATE });
-    return { file: base + '.txt', wav: base + '.wav', segments: s.segments.length };
+    this.log(`Rakam tamat: ${s.title} · ${util.hms(pcm.length / 2 / RATE)} · ${s.segments.length} segmen${s.fromPhone ? ' (transkrip dari phone)' : ''}`);
+    const out = {
+      id: s.id, title: s.title, file: s.segments.length ? base + '.txt' : base + '.wav', wav: base + '.wav', segments: s.segments.length, seconds: pcm.length / 2 / RATE,
+      upload: s.upload, clientKey: s.clientKey, list: s.hubTranscribed ? s.segments.map(x => ({ start: x.start, end: x.end, time: x.time, text: x.text })) : null
+    };
+    this.emit('done', out);
+    return out;
   }
   writeText(base, title, segs) {
     const txt = `${title}\n${util.stamp()}\n\n` + segs.map(x => `[${x.time}] ${x.text}`).join('\n') + '\n';

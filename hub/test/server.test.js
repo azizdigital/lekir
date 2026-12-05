@@ -36,7 +36,7 @@ const assert = require('assert');
   await assert.rejects(connect('bad', 'nope'), /401/); console.log('✓ token salah ditolak');
   const A = await connect('A');
   A.send({ t: 'hello', device: { id: 'A', name: 'P30', platform: 'android' } });
-  const w = await A.wait(m => m.t === 'welcome'); assert.strictEqual(w.shared.geminiKey, 'TESTKEY'); assert.ok(w.deck.pages.length >= 3); assert.ok(!w.deck.pages[0].buttons[0].action); console.log('✓ welcome + kunci dikongsi + deck tanpa tindakan');
+  const w = await A.wait(m => m.t === 'welcome'); assert.strictEqual(w.shared.geminiKey, 'TESTKEY'); assert.ok(w.deck.pages.length >= 3); assert.ok(!w.deck.pages[0].buttons[0].action); assert.strictEqual(w.whisper, false); console.log('✓ welcome + kunci dikongsi + deck tanpa tindakan');
   A.send({ t: 'pc', reqId: 'r1', cmd: 'volume_up' }); let r = await A.wait(m => m.reqId === 'r1'); assert.ok(r.ok && /volume_up/.test(r.text)); console.log('✓ pc', r.text);
   A.send({ t: 'pc', reqId: 'r2', cmd: 'shutdown' }); r = await A.wait(m => m.reqId === 'r2'); assert.ok(!r.ok && /dimatikan/.test(r.error)); console.log('✓ shutdown ditolak:', r.error);
   A.send({ t: 'deck', reqId: 'r3', id: 'next' }); r = await A.wait(m => m.reqId === 'r3'); assert.ok(r.ok); console.log('✓ deck', r.text);
@@ -70,6 +70,23 @@ const assert = require('assert');
   A.send({ t: 'rec', op: 'stop', id: 'm1' });
   await A.wait(m => m.t === 'transcript' && m.done); const files = fs.readdirSync(require(H + 'src/paths').docs('Mesyuarat')); assert.ok(files.some(f => f.endsWith('.wav')));
   console.log('✓ rakaman disimpan:', files);
+
+  // muat naik rakaman offline dari phone (dengan pengakuan) + transkrip dari phone
+  A.send({ t: 'rec', op: 'start', id: 'm2', title: 'Offline Meeting', upload: true, startedAt: Date.UTC(2026, 11, 4, 2, 0) });
+  const five = Buffer.alloc(16000 * 2 * 5).toString('base64');
+  A.send({ t: 'rec', op: 'chunk', id: 'm2', seq: 0, data: five }); let ack = await A.wait(m => m.t === 'recAck' && m.id === 'm2'); assert.strictEqual(ack.seq, 0);
+  A.send({ t: 'rec', op: 'chunk', id: 'm2', seq: 2, data: five });                          // tertinggal: tiada pengakuan
+  A.send({ t: 'rec', op: 'chunk', id: 'm2', seq: 1, data: five }); ack = await A.wait(m => m.t === 'recAck' && m.id === 'm2'); assert.strictEqual(ack.seq, 1);
+  A.send({ t: 'rec', op: 'chunk', id: 'm2', seq: 1, data: five }); ack = await A.wait(m => m.t === 'recAck' && m.id === 'm2'); assert.strictEqual(ack.seq, 1);   // ulangan diakui
+  A.send({ t: 'rec', op: 'stop', id: 'm2', segments: [{ start: 0, end: 4, time: '00:00:00', text: 'Assalamualaikum, mesyuarat bermula.' }, { start: 5, end: 9, time: '00:00:05', text: 'Item pertama bajet.' }] });
+  const sv = await A.wait(m => m.t === 'recSaved' && m.id === 'm2', 6000);
+  assert.ok(/Offline Meeting\.txt$/.test(sv.file)); const txt = fs.readFileSync(sv.file, 'utf8'); assert.ok(txt.includes('Item pertama bajet')); assert.ok(sv.file.includes('2026-12-04'));
+  assert.strictEqual(fs.statSync(sv.file.replace(/\.txt$/, '.wav')).size, 44 + 16000 * 2 * 10);
+  console.log('✓ muat naik offline: pengakuan, susunan, transkrip phone disimpan, recSaved ->', require('path').basename(sv.file));
+  // buang rakaman separuh
+  A.send({ t: 'rec', op: 'start', id: 'm3', title: 'Separuh' }); A.send({ t: 'rec', op: 'chunk', id: 'm3', seq: 0, data: five });
+  await new Promise(r => setTimeout(r, 200)); assert.ok(hub.whisper.sessions.has('m3'));
+  A.send({ t: 'rec', op: 'abort', id: 'm3' }); await new Promise(r => setTimeout(r, 200)); assert.ok(!hub.whisper.sessions.has('m3')); console.log('✓ rakaman separuh dibuang');
 
   // local API
   const api = require(H + 'src/localapi');

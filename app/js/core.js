@@ -35,6 +35,7 @@
     geminiKey: '', groqKey: '', claudeKey: '',
     geminiModel: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile', claudeModel: 'claude-sonnet-5-5',
     useHubClaude: true,
+    meetModel: 'base', meetRefine: true, meetLang: 'auto', meetSendToPc: true,
     micMode: 'wake',                       // wake | ptt | open
     followUp: true, speakTyped: true, rate: 1.0, pitch: 1.05, voiceURI: '',
     camera: true, gestures: true, mirror: false,
@@ -56,6 +57,7 @@
   /* ---------- event bus ---------- */
   const handlers = {};
   L.on = (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); };
+  L.off = (ev, fn) => { if (handlers[ev]) handlers[ev] = handlers[ev].filter(f => f !== fn); };
   L.emit = (ev, ...a) => { (handlers[ev] || []).forEach(fn => { try { fn(...a); } catch (e) { console.error(ev, e); } }); };
 
   /* ---------- helpers ---------- */

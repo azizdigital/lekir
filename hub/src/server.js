@@ -64,9 +64,14 @@ class Hub extends EventEmitter {
     this.whisper.on('segments', m => this.broadcast({ t: 'transcript', id: m.id, segments: m.segments }));
     this.whisper.on('notice', m => this.broadcast({ t: 'alert', title: 'Mesyuarat', text: m.text, level: 'info' }));
     this.whisper.on('done', m => {
+      /* rakaman dari phone: phone yang menghantar menerima pengesahan supaya boleh padam fail audionya */
+      const summarise = m.segments > 0 && (m.upload ? this.cfg.whisper.summariseUploads !== false : this.cfg.whisper.autoSummary);
+      const owner = m.clientKey && this.clients.get(m.clientKey);
+      const saved = { t: 'recSaved', id: m.id, file: m.file, segments: m.list || undefined, minutes: summarise };
+      if (owner) owner.send(saved); else this.broadcast(saved);
       this.broadcast({ t: 'transcript', id: m.id, done: true, file: m.file, segments: [] });
       this.broadcast({ t: 'alert', title: 'Mesyuarat', text: m.segments ? `Transkrip "${m.title}" siap dan disimpan di PC.` : `Rakaman "${m.title}" disimpan di PC.` });
-      if (m.segments && this.cfg.whisper.autoSummary) this.summarise(m.file).catch(e => this.log('Ringkasan: ' + e.message, 'error'));
+      if (summarise) this.summarise(m.file).catch(e => this.log('Ringkasan: ' + e.message, 'error'));
     });
   }
   stop() {
@@ -174,7 +179,7 @@ class Hub extends EventEmitter {
     client.send({
       t: 'welcome', hub: { name: cfg.name, version: VERSION },
       shared, deck: this.phoneDeck(), apps: cfg.apps || null,
-      memory: { facts: cfg.memory.facts || [] }, peers: this.clients.size,
+      memory: { facts: cfg.memory.facts || [] }, peers: this.clients.size, whisper: this.whisper.ready(),
       skills: cfg.claude && cfg.claude.skills !== false ? skills.forPhone() : []
     });
     if (this.lastStats) client.send(this.lastStats);
@@ -225,9 +230,14 @@ class Hub extends EventEmitter {
         }
         case 'wake': return this.claimWake(client, m);
         case 'rec': {
-          if (m.op === 'start') this.whisper.start({ id: String(m.id), title: m.title, device: client.name });
-          else if (m.op === 'chunk') this.whisper.chunk({ id: String(m.id), seq: m.seq, data: m.data });
-          else if (m.op === 'stop') this.whisper.stop({ id: String(m.id) }).catch(e => this.log('Rakaman: ' + e.message, 'error'));
+          const id = String(m.id || '').slice(0, 80);
+          if (m.op === 'start') this.whisper.start({ id, title: m.title, device: client.name, upload: !!m.upload, startedAt: m.startedAt, clientKey: client.key });
+          else if (m.op === 'chunk') {
+            const seq = this.whisper.chunk({ id, seq: m.seq, data: m.data });
+            const s = this.whisper.sessions.get(id);
+            if (s && s.upload && seq != null) client.send({ t: 'recAck', id, seq });
+          } else if (m.op === 'stop') this.whisper.stop({ id, segments: m.segments }).catch(e => this.log('Rakaman: ' + e.message, 'error'));
+          else if (m.op === 'abort') this.whisper.abort({ id });
           this.emit('whisper');
           return;
         }

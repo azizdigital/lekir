@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const L = window.L, $ = L.$;
-  let toastTimer = 0, bubbleTimer = 0, controlsTimer = 0, confirmResolve = null, alarmItem = null, screen = 'home', deckPage = 0;
+  let toastTimer = 0, bubbleTimer = 0, controlsTimer = 0, confirmResolve = null, alarmItem = null, screen = 'home', deckPage = 0, meetSel = null;
 
   const U = L.ui = {
     screen: () => screen,
@@ -149,11 +149,32 @@
 
     /* ---- mesyuarat ---- */
     renderMeeting() {
-      const on = L.meeting.active();
+      const on = L.meeting.active(), cur = L.meeting.current(), W = L.whisperLocal;
       $('meetBtn').textContent = on ? 'Henti dan simpan' : 'Mula rakam';
       $('meetBtn').className = 'pill-btn' + (on ? ' danger' : '');
-      $('meetHint').textContent = L.link.connected ? 'Offline · Whisper di PC' : 'PC tak bersambung · audio disimpan dalam phone';
-      $('meetLog').innerHTML = L.meeting.segments().map(s => `<div class="seg"><time>${L.esc(s.time || '')}</time><span>${L.esc(s.text)}</span></div>`).join('') || '<p class="note">Transkrip akan muncul di sini.</p>';
+      let hint;
+      if (on) hint = cur.mode === 'hub' && cur.hubOk ? 'Transkrip: Whisper di PC' : W.ready() ? 'Transkrip: dalam phone (offline)' : 'Rakam sahaja · transkrip kemudian';
+      else hint = W && W.ready() ? 'Transkrip offline dalam phone ✓' : L.link.connected ? 'Offline · Whisper di PC' : (L.native ? 'Muat turun model di Settings untuk transkrip offline' : 'PC tak bersambung · audio disimpan dalam phone');
+      $('meetHint').textContent = hint;
+      const list = L.meeting.list();
+      if (!meetSel || !list.some(m => m.id === meetSel)) meetSel = cur ? cur.id : (list[0] && list[0].id) || null;
+      const sel = meetSel ? L.meeting.get(meetSel) : null;
+      const segs = sel ? sel.segments || [] : [];
+      $('meetLog').innerHTML = segs.map(s => `<div class="seg"><time>${L.esc(s.time || '')}</time><span>${L.esc(s.text)}</span></div>`).join('') || '<p class="note">Transkrip akan muncul di sini.</p>';
+      const ST = {
+        recording: ['● Merakam', 'warn'], refining: ['Mengemas transkrip', ''], ready: ['Menunggu PC', 'warn'], uploading: ['Menghantar ke PC', ''],
+        hub: ['PC sedang proses', ''], saved: ['Disimpan di PC ✓', 'ok'], error: ['Gagal', 'warn']
+      };
+      $('meetList').innerHTML = list.map(m => {
+        const st = ST[m.status] || [m.status, ''], pct = m.progress != null ? ` ${m.progress}%` : '';
+        const d = new Date(m.startedAt || Date.now()), mins = m.seconds ? Math.max(1, Math.round(m.seconds / 60)) + ' min' : '';
+        const canRefine = m.native && W.ready() && ['ready', 'saved'].includes(m.status) && m.status !== 'saved';
+        const canSend = ['ready', 'error'].includes(m.status) && L.link.connected;
+        return `<div class="meet-item ${m.id === meetSel ? 'sel' : ''}" data-mid="${L.esc(m.id)}"><b>${L.esc(m.title || 'Mesyuarat')}</b>
+          <span class="st">${L.esc(L.fmtDate(d))} ${L.esc(L.fmtTime(d))}${mins ? ' · ' + mins : ''} · ${(m.segments || []).length} ayat</span><br>
+          <span class="st ${st[1]}">${L.esc(L.t(st[0]))}${pct}${m.refined ? ' · ' + L.esc(L.t('dikemas')) : ''}</span>
+          <div class="acts">${m.status !== 'recording' ? `${canRefine ? '<button data-act="refine">Kemas semula</button>' : ''}${canSend ? '<button data-act="send">Hantar ke PC</button>' : ''}<button data-act="del" class="danger">Padam</button>` : ''}</div></div>`;
+      }).join('') || '<p class="note">Belum ada rakaman.</p>';
     },
 
     /* ---- ingatan ---- */
@@ -186,6 +207,19 @@
   $('alarmStop').addEventListener('click', () => U.stopAlarm(false));
   $('alarmSnooze').addEventListener('click', () => U.stopAlarm(true));
   $('qrCancel').addEventListener('click', () => $('qrScan').classList.remove('on'));
+  $('meetList').addEventListener('click', async e => {
+    const it = e.target.closest('.meet-item'); if (!it) return;
+    const id = it.dataset.mid, act = e.target.dataset && e.target.dataset.act;
+    meetSel = id;
+    if (act === 'refine') { if (!L.meeting.refine(id)) U.toast(L.t('Model transkrip belum dimuat turun')); }
+    if (act === 'send') L.meeting.uploadPending();
+    if (act === 'del') {
+      const m = L.meeting.get(id);
+      const q = m && m.status !== 'saved' ? 'Rakaman ini belum disimpan di PC. Padam juga?' : 'Padam rakaman ini dari phone?';
+      if (await U.confirm(L.t(q))) await L.meeting.remove(id);
+    }
+    U.renderMeeting();
+  });
   $('meetBtn').addEventListener('click', async () => { const r = L.meeting.active() ? await L.meeting.stop() : await L.meeting.start(); if (r && r.message) U.toast(r.message); U.renderMeeting(); });
   $('memForm').addEventListener('submit', e => { e.preventDefault(); const v = $('memInput').value.trim(); if (v) { L.tasks.remember(v, $('memSecret').checked); $('memInput').value = ''; $('memSecret').checked = false; U.renderMemory(); } });
   $('memList').addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) { L.tasks.forget(b.dataset.forget); U.renderMemory(); } });
@@ -213,6 +247,7 @@
   });
   L.on('transcript', () => { if (screen === 'meeting') U.renderMeeting(); });
   L.on('meeting', () => { if (screen === 'meeting') U.renderMeeting(); });
+  L.on('meetings', () => { if (screen === 'meeting') U.renderMeeting(); });
   L.on('toast', (m) => U.toast(m));
   setInterval(() => {
     $('clockSmall').textContent = L.fmtTime(new Date());
