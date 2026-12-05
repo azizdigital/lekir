@@ -84,7 +84,7 @@
       case 'media': K.media = msg; break;
       case 'deck': K.deck = msg.deck; break;
       case 'peers': K.peers = msg.count || 1; break;
-      case 'memory': if (Array.isArray(msg.facts)) mergeFacts(msg.facts); break;
+      case 'memory': if (Array.isArray(msg.facts)) { if (msg.replace) L.tasks.setFacts(msg.facts); else mergeFacts(msg.facts); } break;
     }
     (subs[msg.t] || []).forEach(fn => { try { fn(msg); } catch (e) { console.error(e); } });
     L.emit('hub:' + msg.t, msg);

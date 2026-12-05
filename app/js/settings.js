@@ -63,7 +63,7 @@
       ${f.sw('brief', 'Briefing pagi (cuaca, solat, peringatan)')}
       <h3>Hub PC</h3>
       <p class="note">${hub.token ? `Dipair dengan <b>${L.esc(hub.name || 'PC')}</b> · ${L.link.connected ? 'bersambung' : 'tidak bersambung'}` : 'Belum dipair dengan PC.'}</p>
-      ${L.link.supported ? `<div class="row-inline">${f.btn('btnPair', hub.token ? 'Pair semula (imbas QR)' : 'Pair dengan PC (imbas QR)', '')}${hub.token ? f.btn('btnUnpair', 'Putuskan') : ''}</div>`
+      ${L.electron ? `<p class="note">Ini muka Lekir di PC: bersambung terus ke Hub ini, tiada pairing diperlukan.</p>` : L.link.supported ? `<div class="row-inline">${f.btn('btnPair', hub.token ? 'Pair semula (imbas QR)' : 'Pair dengan PC (imbas QR)', '')}${hub.token ? f.btn('btnUnpair', 'Putuskan') : ''}</div>`
         : '<p class="note">Sambungan PC perlukan APK Lekir (Chrome sekat PWA daripada bercakap dengan alamat dalam rumah).</p>'}
       <h3>Terjemah offline</h3>
       ${isApk ? `<p class="note">Muat turun pakej bahasa (lebih kurang 30MB setiap satu): BM, English, Mandarin, Tamil, Arab.</p>${f.btn('btnTrModels', 'Muat turun pakej bahasa')}` : '<p class="note">Terjemah offline perlukan APK Lekir.</p>'}
@@ -125,7 +125,7 @@
           ${f.text('groqKey', 'Kunci Groq (pilihan)', '<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>', 'password')}`,
         () => `<h1>Awak tinggal di mana?</h1><p>Untuk cuaca dan waktu solat ikut zon JAKIM.</p>${f.text('city', 'Bandar atau daerah')}`,
         () => `<h1>Sambung dengan PC?</h1><p>Hub PC bagi saya kuasa tambahan: kawal PC, stream deck, Claude melalui pelan Pro, transkrip mesyuarat. Boleh buat kemudian di Settings.</p>
-          ${L.link.supported ? f.btn('btnPairSetup', L.S.hub.token ? 'Dah dipair ✓ (imbas semula)' : 'Imbas QR di Lekir Hub', '') : '<p class="note">Sambungan PC perlukan APK Lekir.</p>'}`,
+          ${L.electron ? '<p class="note">Muka desktop sudah bersambung terus ke Hub PC ini ✓</p>' : L.link.supported ? f.btn('btnPairSetup', L.S.hub.token ? 'Dah dipair ✓ (imbas semula)' : 'Imbas QR di Lekir Hub', '') : '<p class="note">Sambungan PC perlukan APK Lekir.</p>'}`,
         () => `<h1>Kebenaran</h1><p>Saya perlukan mikrofon (dengar awak) dan kamera (nampak awak, isyarat tangan, "ini apa?").</p>${f.btn('btnPerms', 'Benarkan mikrofon & kamera', '')}
           ${L.native ? `<p class="note">Untuk Huawei P30, benarkan juga saya jalan di belakang supaya alarm dan wake word tak dimatikan.</p>${f.btn('btnBattery2', 'Setting bateri')}` : ''}`,
         () => `<h1>Siap!</h1><p>Panggil "${L.esc(L.S.botName)}" bila-bila masa. Tekan skrin untuk butang, tahan lama untuk menu. Tapak tangan ke kamera untuk panggil saya.</p>`

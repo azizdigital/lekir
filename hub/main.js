@@ -1,0 +1,281 @@
+/* Lekir Hub · aplikasi Electron (Windows). Jalankan: npm install, kemudian npm start.
+   Tetingkap: Panel Hub (pairing QR, peranti, deck, Claude Code, mesyuarat, tetapan) dan Muka Lekir desktop. */
+'use strict';
+const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, safeStorage, protocol, net: enet, globalShortcut, Notification, nativeImage, session, clipboard } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const url = require('url');
+const QRCode = require('qrcode');
+
+const paths = require('./src/paths');
+const config = require('./src/config');
+const cert = require('./src/cert');
+const net = require('./src/net');
+const { PC } = require('./src/pc');
+const { Claude } = require('./src/claude');
+const { Whisper } = require('./src/whisper');
+const { Email } = require('./src/email');
+const { OBS } = require('./src/obs');
+const { Jobs } = require('./src/jobs');
+const { Focus } = require('./src/focus');
+const { Hub, VERSION } = require('./src/server');
+const ai = require('./src/ai');
+
+const APP_DIR = path.join(__dirname, '..', 'app');
+const ICON = path.join(__dirname, 'assets', 'icon-192.png');
+const HIDDEN = process.argv.includes('--hidden');
+
+app.setName('Lekir Hub');
+app.setPath('userData', path.join(paths.dataDir, 'electron'));
+if (process.platform === 'win32') app.setAppUserModelId('my.lekir.hub');
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'lekir', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
+
+let tray = null, panel = null, face = null, hub = null, pc = null, claude = null, whisper = null, email = null, obs = null, jobs = null, focus = null, certInfo = null;
+let facePeer = null, quitting = false;
+
+function send(win, ch, ...args) { if (win && !win.isDestroyed()) win.webContents.send(ch, ...args); }
+function toPanel(ch, ...args) { send(panel, ch, ...args); }
+
+/* ---------- tetingkap ---------- */
+function openPanel(tab) {
+  if (panel && !panel.isDestroyed()) { panel.show(); panel.focus(); if (tab) send(panel, 'tab', tab); return; }
+  panel = new BrowserWindow({
+    width: 1100, height: 760, minWidth: 820, minHeight: 600, title: 'Lekir Hub', icon: ICON, backgroundColor: '#070B10', show: !HIDDEN || !!tab,
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload-panel.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  panel.loadFile(path.join(__dirname, 'ui', 'panel.html'), tab ? { hash: tab } : undefined);
+  panel.on('close', e => { if (!quitting) { e.preventDefault(); panel.hide(); } });
+  panel.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+}
+
+function openFace() {
+  if (face && !face.isDestroyed()) { face.show(); face.focus(); return; }
+  face = new BrowserWindow({
+    width: 460, height: 780, minWidth: 320, minHeight: 420, title: 'Lekir', icon: ICON, backgroundColor: '#05070A', autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload-face.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+  });
+  face.loadURL('lekir://app/index.html');
+  face.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https?:/.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+  face.on('closed', () => { if (facePeer) { facePeer.close(); facePeer = null; } face = null; });
+}
+function toggleFace() { if (face && !face.isDestroyed() && face.isVisible()) face.hide(); else openFace(); }
+
+function buildTray() {
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
+  tray.setToolTip('Lekir Hub');
+  const menu = () => Menu.buildFromTemplate([
+    { label: 'Buka panel Lekir Hub', click: () => openPanel() },
+    { label: 'Pair phone (QR)', click: () => openPanel('pair') },
+    { label: 'Muka Lekir di PC', click: () => openFace() },
+    { type: 'separator' },
+    { label: `Peranti bersambung: ${hub ? hub.clients.size : 0}`, enabled: false },
+    { label: 'Panggil Lekir (phone dengar)', click: () => hub && hub.broadcastOrPrimary({ t: 'command', name: 'listen' }) },
+    { type: 'separator' },
+    { label: 'Keluar', click: () => { quitting = true; app.quit(); } }
+  ]);
+  tray.setContextMenu(menu());
+  tray.on('click', () => openPanel());
+  tray.on('right-click', () => tray.setContextMenu(menu()));
+}
+
+/* ---------- pengesahan di skrin PC (kebenaran "pc") ---------- */
+async function confirmOnPc(text) {
+  const win = panel && !panel.isDestroyed() ? panel : null;
+  const opts = { type: 'question', buttons: ['Benarkan', 'Tolak'], defaultId: 1, cancelId: 1, title: 'Lekir Hub', message: text, noLink: true };
+  if (win) { win.show(); win.focus(); }
+  const p = win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
+  const t = new Promise(r => setTimeout(() => r({ response: 1 }), 30000));
+  const r = await Promise.race([p, t]);
+  return r.response === 0;
+}
+
+function notify(title, body) {
+  try { if (Notification.isSupported()) new Notification({ title, body, icon: ICON }).show(); } catch (e) {}
+}
+
+/* ---------- protokol lekir:// untuk muka desktop (origin selamat, localStorage kekal) ---------- */
+function registerProtocol() {
+  protocol.handle('lekir', req => {
+    const u = new URL(req.url);
+    let rel = decodeURIComponent(u.pathname).replace(/^\/+/, '') || 'index.html';
+    const file = path.normalize(path.join(APP_DIR, rel));
+    if (!file.startsWith(APP_DIR + path.sep) && file !== APP_DIR) return new Response('forbidden', { status: 403 });
+    return enet.fetch(url.pathToFileURL(file).toString());
+  });
+  const allow = ['media', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'speaker-selection'];
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
+    const origin = (details && details.requestingUrl) || wc.getURL();
+    cb(origin.startsWith('lekir://') && allow.includes(perm));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => String(origin || '').startsWith('lekir://') && allow.includes(perm));
+}
+
+/* ---------- mula ---------- */
+async function boot() {
+  registerProtocol();
+  config.setSafeStorage(safeStorage);
+  const cfg = config.load();
+  /* pindahkan rahsia lama b64 ke DPAPI bila boleh */
+  if (safeStorage.isEncryptionAvailable()) for (const k of config.SECRET_KEYS) { const v = cfg.secrets[k]; if (v && v.startsWith('b64:')) config.setSecret(k, config.getSecret(k)); }
+
+  certInfo = await cert.ensure(cfg.name);
+  const log = (t, lvl) => hub ? hub.log(t, lvl) : console.log(t);
+  pc = new PC(config.get, confirmOnPc);
+  claude = new Claude(config.get, log);
+  whisper = new Whisper(config.get, log);
+  email = new Email(config.get, config.getSecret, log);
+  obs = new OBS(config.get, config.getSecret, log);
+  focus = new Focus(config.get);
+  jobs = new Jobs(config, async job => {
+    const r = await ai.think(`${job.prompt}\n\n(Jawab ringkas dalam Bahasa Melayu santai, sesuai untuk dibacakan oleh Lekir. Maksimum 8 ayat.)`, { claude, getSecret: config.getSecret });
+    const target = hub.primary();
+    if (target) target.send({ t: 'say', text: r.text.slice(0, 1500), emotion: 'happy' });
+    else notify('Lekir · ' + job.label, r.text.slice(0, 250));
+    hub.log(`Kerja berjadual siap (${r.via}): ${job.prompt.slice(0, 50)}`);
+    toPanel('jobs');
+    return r.text;
+  }, log);
+
+  hub = new Hub({ config, cert: certInfo, pc, claude, whisper, email, obs, jobs, focus, confirmOnPc });
+  hub.on('log', e => toPanel('log', e));
+  hub.on('clients', list => { toPanel('clients', list); if (tray) tray.setToolTip(`Lekir Hub · ${list.length} peranti`); });
+  hub.on('memory', () => toPanel('memory'));
+  hub.on('jobs', () => toPanel('jobs'));
+  hub.on('whisper', () => toPanel('whisper'));
+  hub.on('busy', b => toPanel('busy', b));
+  pc.on('log', l => hub.log(l, 'warn'));
+
+  try { await hub.start(); }
+  catch (e) {
+    dialog.showErrorBox('Lekir Hub', e.code === 'EADDRINUSE' ? `Port ${cfg.port} atau ${cfg.apiPort} sedang digunakan. Mungkin Lekir Hub sudah berjalan, atau tukar port dalam config.json.` : 'Hub gagal bermula: ' + e.message);
+  }
+  pc.start(); jobs.start();
+
+  buildTray();
+  openPanel();
+  if (cfg.startFace) openFace();
+
+  try { globalShortcut.register(cfg.faceHotkey || 'CommandOrControl+Alt+K', toggleFace); } catch (e) {}
+  try { globalShortcut.register(cfg.dictationHotkey || 'CommandOrControl+Alt+L', () => hub.broadcastOrPrimary({ t: 'command', name: 'listen' })); } catch (e) {}
+}
+
+app.on('second-instance', () => openPanel());
+app.whenReady().then(boot);
+app.on('window-all-closed', e => { /* kekal di tray */ });
+app.on('before-quit', () => { quitting = true; });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hub && hub.stop(); pc && pc.stop(); jobs && jobs.stop(); obs && obs.close(); } catch (e) {} });
+
+/* ---------- IPC: muka desktop ---------- */
+ipcMain.on('face:open', e => {
+  if (!hub) return;
+  if (facePeer) facePeer.close();
+  const wc = e.sender;
+  facePeer = hub.addLocal(s => { if (!wc.isDestroyed()) wc.send('face:link', 'message', s); });
+  wc.send('face:link', 'open', '');
+});
+ipcMain.on('face:send', (e, s) => { if (facePeer && typeof s === 'string') facePeer.receive(s); });
+
+/* ---------- IPC: panel ---------- */
+const EDITABLE = ['name', 'trustedWifi', 'allowHotspot', 'allowUsb', 'permissions', 'shareKeys', 'shared', 'gmailUser', 'obsUrl', 'whisper', 'claude', 'focus', 'startFace', 'apps', 'faceHotkey', 'dictationHotkey'];
+function handle(ch, fn) {
+  ipcMain.handle(ch, async (e, ...args) => {
+    if (!panel || e.sender !== panel.webContents) throw new Error('bukan panel');
+    return fn(...args);
+  });
+}
+
+handle('status', async () => {
+  const cfg = config.get();
+  const n = await net.summary(cfg);
+  return {
+    version: VERSION, name: cfg.name, port: cfg.port, fingerprint: certInfo.fingerprint,
+    net: n, clients: hub.clientList(),
+    claude: await claude.status(), whisper: whisper.status(),
+    email: email.configured(), pcSupported: pc.supported, pcReady: pc.ready,
+    secrets: Object.fromEntries(config.SECRET_KEYS.map(k => [k, config.hasSecret(k)])),
+    autoStart: app.getLoginItemSettings({ path: process.execPath, args: loginArgs() }).openAtLogin,
+    dataDir: paths.dataDir, docsDir: paths.docs()
+  };
+});
+handle('config', () => { const c = JSON.parse(JSON.stringify(config.get())); delete c.secrets; delete c.token; delete c.localToken; return c; });
+handle('setConfig', patch => {
+  const cfg = config.get();
+  for (const k of Object.keys(patch || {})) if (EDITABLE.includes(k)) cfg[k] = patch[k];
+  config.saveNow();
+  if (patch && (patch.shared || patch.shareKeys !== undefined)) for (const c of hub.clients.values()) hub.welcome(c);
+  return true;
+});
+handle('setSecret', (k, v) => { config.setSecret(k, String(v || '').trim()); return true; });
+handle('qr', async () => {
+  const cfg = config.get();
+  const p = await net.pairUrls(cfg);
+  const payload = { v: 1, n: cfg.name, u: p.urls, f: certInfo.fingerprint, k: cfg.token };
+  const d = Buffer.from(JSON.stringify(payload)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const text = 'lekir://pair?d=' + d;
+  const dataUrl = await QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: 2, width: 360, color: { dark: '#05070A', light: '#FFFFFF' } });
+  return { dataUrl, urls: p.urls, ssid: p.ssid, trusted: p.trusted, fingerprint: certInfo.fingerprint };
+});
+handle('rotateToken', () => { config.rotateToken(); for (const c of [...hub.clients.values()]) if (c.via !== 'local') c.close(); hub.log('Token ditukar: semua phone perlu pair semula'); return true; });
+handle('regenCert', async () => { certInfo = await cert.regenerate(config.get().name); hub.log('Sijil baru dijana: mulakan semula hub, kemudian pair semula semua phone'); return certInfo.fingerprint; });
+handle('kick', key => { const c = hub.clients.get(key); if (c) c.close(); return true; });
+handle('block', deviceId => { const cfg = config.get(); if (!cfg.blockedDevices.includes(deviceId)) cfg.blockedDevices.push(deviceId); config.saveNow(); for (const c of [...hub.clients.values()]) if (c.deviceId === deviceId) c.close(); return true; });
+handle('unblock', deviceId => { const cfg = config.get(); cfg.blockedDevices = cfg.blockedDevices.filter(d => d !== deviceId); config.saveNow(); return true; });
+handle('logs', () => hub.logs);
+handle('say', text => { hub.broadcastOrPrimary({ t: 'say', text: String(text).slice(0, 1000), emotion: 'happy' }); return true; });
+handle('command', (name, extra) => { hub.broadcast(Object.assign({ t: 'command', name }, extra || {})); return true; });
+
+handle('deck:get', () => config.get().deck);
+handle('deck:save', deck => {
+  if (!deck || !Array.isArray(deck.pages)) throw new Error('deck tidak sah');
+  const ids = new Set();
+  for (const p of deck.pages) for (const b of p.buttons || []) { if (!b.id || ids.has(b.id)) b.id = 'b' + Math.random().toString(36).slice(2, 8); ids.add(b.id); }
+  config.get().deck = deck; config.saveNow(); hub.pushDeck(); return true;
+});
+handle('deck:reset', () => { config.get().deck = require('./src/deck-default').defaultDeck(); config.saveNow(); hub.pushDeck(); return config.get().deck; });
+handle('deck:press', id => hub.pressDeck(id, null));
+handle('obs:scenes', () => obs.scenes());
+handle('pc:test', (cmd, arg) => pc.run(cmd, arg, 'panel'));
+handle('pc:apps', () => pc.raw('list_apps', '', 30000));
+
+handle('claude:status', () => claude.status(true));
+handle('claude:ask', q => claude.ask({ system: 'You are Lekir, a friendly Malaysian companion robot. Reply briefly in the user\'s language.', prompt: 'Owner: ' + q }));
+handle('claude:setup', async () => {
+  const { setup } = require('./bin/setup-claude');
+  return setup({ quiet: true });
+});
+handle('email:test', () => email.test());
+
+handle('whisper:status', () => whisper.status());
+handle('whisper:install', async () => { await whisper.install(t => toPanel('progress', 'whisper', t)); return whisper.status(); });
+handle('whisper:list', () => whisper.list());
+handle('whisper:transcribe', async file => { const out = await whisper.transcribeFile(file, t => toPanel('progress', 'whisper', t)); return out; });
+handle('whisper:summarise', file => hub.summarise(file));
+
+handle('jobs:list', () => jobs.list());
+handle('jobs:add', (when, prompt) => jobs.add({ when, prompt }));
+handle('jobs:remove', id => { jobs.remove(id); return true; });
+handle('jobs:toggle', (id, on) => { jobs.toggle(id, on); return true; });
+handle('jobs:run', id => { jobs.runNow(id); return true; });
+
+handle('memory:get', () => config.get().memory.facts || []);
+handle('memory:remove', text => {
+  const mem = config.get().memory; const { norm } = require('./src/server');
+  mem.facts = (mem.facts || []).filter(f => norm(f.text) !== norm(text));
+  mem.tomb = (mem.tomb || []).concat({ t: norm(text), at: Date.now() });
+  config.saveNow(); hub.broadcast({ t: 'memory', facts: mem.facts, replace: true }); return true;
+});
+
+handle('open', what => {
+  const target = what === 'data' ? paths.dataDir : what === 'docs' ? paths.ensure(paths.docs()) : what === 'meetings' ? paths.ensure(paths.docs('Mesyuarat')) : what;
+  if (typeof target === 'string' && fs.existsSync(target)) return shell.openPath(target);
+  return 'tiada';
+});
+handle('openUrl', u => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
+handle('copy', t => { clipboard.writeText(String(t)); return true; });
+handle('face', () => { openFace(); return true; });
+const loginArgs = () => app.isPackaged ? ['--hidden'] : [path.resolve(__dirname), '--hidden'];
+handle('autoStart', on => { app.setLoginItemSettings({ openAtLogin: !!on, path: process.execPath, args: loginArgs() }); return app.getLoginItemSettings({ path: process.execPath, args: loginArgs() }).openAtLogin; });
+handle('quit', () => { quitting = true; app.quit(); });

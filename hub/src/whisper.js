@@ -1,0 +1,225 @@
+/* Lekir Hub · transkrip mesyuarat OFFLINE dengan whisper.cpp di PC.
+   Phone hantar audio 16 kHz mono (PCM16) setiap 5 saat. Hub potong setiap 30 saat dan transkrip.
+   Hasil: Documents\Lekir\Mesyuarat\<tarikh> <tajuk>.txt / .srt / .wav */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const EventEmitter = require('events');
+const util = require('./util');
+const paths = require('./paths');
+
+const RATE = 16000, SEG_SEC = 30;
+const MODELS = {
+  tiny: '75 MB · laju, kurang tepat',
+  base: '142 MB · laju',
+  small: '466 MB · seimbang (disyorkan)',
+  medium: '1.5 GB · tepat, perlahan',
+  'large-v3-turbo-q5_0': '574 MB · paling tepat untuk PC laju',
+  'large-v3-turbo': '1.6 GB · paling tepat, perlukan PC kuat'
+};
+
+function wavHeader(dataBytes) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + dataBytes, 4); h.write('WAVE', 8);
+  h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(dataBytes, 40);
+  return h;
+}
+
+class Whisper extends EventEmitter {
+  constructor(getCfg, log) {
+    super(); this.getCfg = getCfg; this.log = log || (() => {});
+    this.dir = paths.ensure(paths.file('whisper'));
+    this.sessions = new Map(); this.queue = Promise.resolve(); this.installing = null;
+  }
+  get models() { return MODELS; }
+  modelPath(m) { return path.join(this.dir, `ggml-${m || this.getCfg().whisper.model}.bin`); }
+  findBin() {
+    const walk = (d, depth) => {
+      if (depth > 4 || !fs.existsSync(d)) return null;
+      for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, f.name);
+        if (f.isFile() && /^(whisper-cli|main)(\.exe)?$/i.test(f.name)) return p;
+      }
+      for (const f of fs.readdirSync(d, { withFileTypes: true })) if (f.isDirectory()) { const r = walk(path.join(d, f.name), depth + 1); if (r) return r; }
+      return null;
+    };
+    const custom = this.getCfg().whisper.binPath;
+    if (custom && fs.existsSync(custom)) return custom;
+    return walk(path.join(this.dir, 'bin'), 0);
+  }
+  status() {
+    const m = this.getCfg().whisper.model;
+    return { bin: !!this.findBin(), model: m, modelReady: fs.existsSync(this.modelPath(m)), installing: !!this.installing, models: MODELS, active: [...this.sessions.values()].map(s => ({ id: s.id, title: s.title, sec: Math.round(s.total / RATE) })) };
+  }
+
+  /* muat turun whisper.cpp (Windows x64) + model */
+  install(progress = () => {}) {
+    if (this.installing) return this.installing;
+    this.installing = (async () => {
+      const cfg = this.getCfg();
+      if (!this.findBin()) {
+        if (process.platform !== 'win32' && !cfg.whisper.binUrl) throw new Error('Muat turun automatik hanya untuk Windows. Letak laluan whisper-cli dalam tetapan.');
+        let url = cfg.whisper.binUrl;
+        if (!url) {
+          progress('Mencari versi terkini whisper.cpp…');
+          const r = await fetch('https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest', { headers: { 'user-agent': 'LekirHub/1.0', accept: 'application/vnd.github+json' } });
+          if (!r.ok) throw new Error('Tak dapat semak GitHub (' + r.status + ')');
+          const rel = await r.json();
+          const assets = rel.assets || [];
+          const a = assets.find(x => /^whisper-bin-x64\.zip$/i.test(x.name)) || assets.find(x => /bin-x64\.zip$/i.test(x.name) && !/cublas|cuda|blas|vulkan/i.test(x.name)) || assets.find(x => /x64.*\.zip$/i.test(x.name));
+          if (!a) throw new Error('Fail Windows whisper.cpp tidak dijumpai dalam release ' + rel.tag_name);
+          url = a.browser_download_url;
+        }
+        const zip = path.join(this.dir, 'whisper-bin.zip');
+        await util.download(url, zip, p => progress(`Muat turun whisper.cpp ${p >= 0 ? p + '%' : ''}`));
+        progress('Membuka zip…');
+        const out = path.join(this.dir, 'bin');
+        fs.rmSync(out, { recursive: true, force: true });
+        const r = await util.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${out.replace(/'/g, "''")}' -Force`], { timeout: 180000 });
+        if (r.code !== 0) throw new Error('Gagal buka zip: ' + r.stderr.slice(0, 200));
+        fs.unlink(zip, () => {});
+        if (!this.findBin()) throw new Error('whisper-cli.exe tidak dijumpai selepas buka zip');
+      }
+      const m = cfg.whisper.model;
+      if (!fs.existsSync(this.modelPath(m))) {
+        await util.download(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${m}.bin`, this.modelPath(m), p => progress(`Muat turun model ${m} ${p >= 0 ? p + '%' : ''}`));
+      }
+      progress('Whisper sedia ✓');
+      return true;
+    })().finally(() => { this.installing = null; });
+    return this.installing;
+  }
+
+  ready() { return !!this.findBin() && fs.existsSync(this.modelPath()); }
+
+  async transcribeWav(file, offsetSec = 0) {
+    const bin = this.findBin();
+    if (!bin || !fs.existsSync(this.modelPath())) throw new Error('Whisper belum dipasang');
+    const w = this.getCfg().whisper;
+    const threads = w.threads || Math.max(2, Math.min(8, os.cpus().length - 1));
+    const args = ['-m', this.modelPath(), '-f', file, '-l', w.lang || 'auto', '-t', String(threads), '-np'];
+    if (w.prompt) args.push('--prompt', w.prompt);
+    const r = await util.run(bin, args, { timeout: 30 * 60000, cwd: path.dirname(bin) });
+    if (r.code !== 0 && !r.stdout) throw new Error('Whisper gagal: ' + r.stderr.slice(-200));
+    const segs = [];
+    const re = /^\[(\d+):(\d+):(\d+)[.,](\d+)\s*-->\s*(\d+):(\d+):(\d+)[.,](\d+)\]\s*(.*)$/;
+    for (const line of r.stdout.split(/\r?\n/)) {
+      const m = line.trim().match(re); if (!m) continue;
+      const text = m[9].trim();
+      if (!text || /^\[(BLANK_AUDIO|MUSIC|Music|muzik)\]$/i.test(text) || /^\(.*\)$/.test(text)) continue;
+      const s = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000;
+      const e = (+m[5]) * 3600 + (+m[6]) * 60 + (+m[7]) + (+m[8]) / 1000;
+      segs.push({ start: s + offsetSec, end: e + offsetSec, time: util.hms(s + offsetSec), text });
+    }
+    return segs;
+  }
+
+  /* ---------- sesi rakaman dari phone ---------- */
+  start({ id, title, device }) {
+    if (this.sessions.has(id)) return this.sessions.get(id);
+    const name = `${util.stamp()} ${util.safeName(title || 'Mesyuarat')}`;
+    const dir = paths.ensure(paths.docs('Mesyuarat'));
+    const tmp = paths.ensure(paths.file('rakaman'));
+    const s = { id, title: title || 'Mesyuarat', device, name, dir, pcmFile: path.join(tmp, id + '.pcm'), pending: [], pendingLen: 0, total: 0, segStart: 0, segments: [], lastSeq: -1, stopped: false };
+    fs.writeFileSync(s.pcmFile, Buffer.alloc(0));
+    this.sessions.set(id, s);
+    this.log(`Rakam mula: ${s.title} (${device || 'phone'})`);
+    if (!this.ready()) this.emit('notice', { id, text: 'Whisper belum dipasang di PC. Audio tetap disimpan; transkrip boleh dibuat kemudian dari panel Hub.' });
+    return s;
+  }
+  chunk({ id, seq, data }) {
+    const s = this.sessions.get(id); if (!s || s.stopped) return;
+    if (typeof seq === 'number' && seq <= s.lastSeq) return; // ulangan
+    s.lastSeq = typeof seq === 'number' ? seq : s.lastSeq + 1;
+    const b = Buffer.from(data || '', 'base64');
+    if (!b.length) return;
+    fs.appendFileSync(s.pcmFile, b);
+    s.pending.push(b); s.pendingLen += b.length; s.total += b.length / 2;
+    if (s.pendingLen >= SEG_SEC * RATE * 2) this.cut(s);
+  }
+  /* potong di tempat paling senyap dalam 4 saat terakhir, supaya ayat tak terputus di tengah */
+  quietSplit(pcm) {
+    const win = RATE / 10 * 2, from = Math.max(0, pcm.length - RATE * 2 * 4);
+    let best = pcm.length, bestE = Infinity;
+    for (let i = from; i + win <= pcm.length; i += win) {
+      let e = 0; for (let j = i; j < i + win; j += 8) { const v = pcm.readInt16LE(j); e += v * v; }
+      if (e < bestE) { bestE = e; best = i + win / 2; }
+    }
+    return best - (best % 2);
+  }
+  cut(s, final) {
+    if (!s.pendingLen) return;
+    let pcm = Buffer.concat(s.pending); s.pending = []; s.pendingLen = 0;
+    if (!final) {
+      const at = this.quietSplit(pcm);
+      const rest = pcm.subarray(at);
+      if (rest.length) { s.pending = [Buffer.from(rest)]; s.pendingLen = rest.length; }
+      pcm = pcm.subarray(0, at);
+    }
+    const offset = s.segStart; s.segStart += pcm.length / 2 / RATE;
+    if (pcm.length < RATE) return; // < 0.5 s
+    if (!this.ready()) return;
+    const wav = path.join(paths.file('rakaman'), `${s.id}-${Math.round(offset)}.wav`);
+    fs.writeFileSync(wav, Buffer.concat([wavHeader(pcm.length), pcm]));
+    this.queue = this.queue.then(async () => {
+      try {
+        const segs = await this.transcribeWav(wav, offset);
+        s.segments.push(...segs);
+        if (segs.length) this.emit('segments', { id: s.id, segments: segs.map(x => ({ time: x.time, text: x.text })) });
+      } catch (e) { this.log('Whisper: ' + e.message); }
+      finally { fs.unlink(wav, () => {}); }
+    });
+  }
+  async stop({ id }) {
+    const s = this.sessions.get(id); if (!s || s.stopped) return null;
+    s.stopped = true; this.cut(s, true);
+    await this.queue;
+    const out = await this.finish(s);
+    this.sessions.delete(id);
+    return out;
+  }
+  async finish(s) {
+    const base = path.join(s.dir, s.name);
+    const pcm = fs.readFileSync(s.pcmFile);
+    fs.writeFileSync(base + '.wav', Buffer.concat([wavHeader(pcm.length), pcm]));
+    fs.unlink(s.pcmFile, () => {});
+    if (s.segments.length) this.writeText(base, s.title, s.segments);
+    this.log(`Rakam tamat: ${s.title} · ${util.hms(pcm.length / 2 / RATE)} · ${s.segments.length} segmen`);
+    this.emit('done', { id: s.id, title: s.title, file: s.segments.length ? base + '.txt' : base + '.wav', segments: s.segments.length, seconds: pcm.length / 2 / RATE });
+    return { file: base + '.txt', wav: base + '.wav', segments: s.segments.length };
+  }
+  writeText(base, title, segs) {
+    const txt = `${title}\n${util.stamp()}\n\n` + segs.map(x => `[${x.time}] ${x.text}`).join('\n') + '\n';
+    fs.writeFileSync(base + '.txt', txt, 'utf8');
+    const t = s => util.hms(s) + ',' + String(Math.round((s % 1) * 1000)).padStart(3, '0');
+    fs.writeFileSync(base + '.srt', segs.map((x, i) => `${i + 1}\n${t(x.start)} --> ${t(x.end)}\n${x.text}\n`).join('\n'), 'utf8');
+  }
+
+  /* transkrip semula rakaman lama (.wav dalam folder Mesyuarat) */
+  async transcribeFile(wavFile, progress = () => {}) {
+    progress('Mentranskrip… (boleh ambil masa)');
+    const segs = await this.transcribeWav(wavFile, 0);
+    const base = wavFile.replace(/\.wav$/i, '');
+    this.writeText(base, path.basename(base), segs);
+    progress(`Siap: ${segs.length} segmen`);
+    return base + '.txt';
+  }
+
+  list() {
+    const dir = paths.docs('Mesyuarat');
+    if (!fs.existsSync(dir)) return [];
+    const files = fs.readdirSync(dir);
+    const names = [...new Set(files.filter(f => /\.(wav|txt)$/i.test(f)).map(f => f.replace(/\.(wav|txt|srt|md)$/i, '')))];
+    return names.sort().reverse().slice(0, 50).map(n => ({
+      name: n, dir,
+      txt: files.includes(n + '.txt') ? path.join(dir, n + '.txt') : null,
+      wav: files.includes(n + '.wav') ? path.join(dir, n + '.wav') : null,
+      md: files.includes(n + ' - minit.md') ? path.join(dir, n + ' - minit.md') : null
+    }));
+  }
+}
+
+module.exports = { Whisper, MODELS, wavHeader };

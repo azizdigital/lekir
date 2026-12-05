@@ -1,0 +1,54 @@
+name: Uji Hub PC Lekir
+
+on:
+  push:
+    branches: [main]
+    paths: ['hub/**', 'app/**', '.github/workflows/hub.yml']
+  pull_request:
+    paths: ['hub/**']
+  workflow_dispatch:
+
+jobs:
+  server:
+    name: Ujian pelayan (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hub/package-lock.json
+      - name: Pasang (tanpa muat turun Electron)
+        working-directory: hub
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm ci
+      - name: Semak sintaks
+        working-directory: hub
+        run: |
+          for f in main.js preload-*.js src/*.js mcp/*.js bin/*.js ui/panel.js test/*.js; do node --check "$f"; done
+      - name: Ujian
+        working-directory: hub
+        run: npm test
+
+  windows:
+    name: Ujian kawalan PC (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kompil kod C# dan jalankan ejen PowerShell
+        shell: powershell
+        working-directory: hub/src/ps
+        run: |
+          $out = '{"id":1,"cmd":"ping"}' | powershell -NoProfile -ExecutionPolicy Bypass -File agent.ps1
+          Write-Output $out
+          if (-not ($out -match '"text":"pong"')) { throw 'ejen tidak menjawab ping' }
+          $apps = '{"id":2,"cmd":"list_apps"}' | powershell -NoProfile -ExecutionPolicy Bypass -File agent.ps1
+          if (-not ($apps -match '"id":2')) { throw 'list_apps gagal' }
+          $mon = Join-Path (Get-Location) 'monitor.ps1'
+          $job = Start-Job -ArgumentList $mon -ScriptBlock { param($p) powershell -NoProfile -ExecutionPolicy Bypass -File $p }
+          Start-Sleep -Seconds 12
+          $lines = Receive-Job $job; Stop-Job $job
+          Write-Output $lines
+          if (-not ($lines -match '"idle"')) { throw 'pemantau tidak menulis status' }

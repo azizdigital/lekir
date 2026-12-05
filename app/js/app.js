@@ -238,6 +238,10 @@
   L.on('hub:typing', (m) => { if (mode === 'idle' && m.active) F.setEmotion('focus', 3000); });
   L.on('hub:command', (m) => { if (m.name === 'listen') startConversation(''); if (m.name === 'stop') { L.live.stop(); L.tts.stop(); } if (m.name === 'look' && m.look) { L.S.look = m.look; L.save(); U.applyLook(); } });
   L.on('hub:chat', (m) => handleInput(m.text, 'typed'));
+  L.on('hub:remind', (m) => {
+    const r = L.tasks.add(['reminder', 'alarm', 'timer'].includes(m.kind) ? m.kind : 'reminder', { text: m.text, at: m.at, inMinutes: m.inMinutes, repeat: m.repeat });
+    if (r.ok) { L.sound.chirp('done'); L.ui.toast(`Peringatan dari PC: ${m.text} (${r.when})`); }
+  });
   L.on('confirmOpen', (text, speak) => { if (speak && mode !== 'live') L.tts.speak(text.split('\n')[0] + ' Ya atau tak?').then(() => { if (U.confirmOpen() && mode !== 'live') listenCommand(false); }); });
 
   /* ---------------- idle, malap, tidur ---------------- */

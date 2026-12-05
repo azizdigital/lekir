@@ -1,2 +1,125 @@
-# lekir
-Lekir - robot companion Android + hub PC
+# Lekir
+
+Lekir ialah robot teman di phone Android lama: mata animasi, berbual dalam BM dan English, waktu solat, peringatan, kamera "ini apa?", terjemah, stream deck, dan banyak lagi. **Lekir Hub** di PC Windows memberi kuasa tambahan: kawal PC, Claude Code (pelan Claude Pro awak), transkrip mesyuarat offline dan emel.
+
+```
+Phone (APK Lekir)  ──wss + sijil dipin──►  Lekir Hub (PC Windows, Electron)
+  mata, suara, Gemini Live                   kawalan PC, stream deck, OBS
+  solat, peringatan, kamera                  Claude Code + MCP, Whisper, Gmail
+  terjemah offline (ML Kit)                  kerja berjadual, mod fokus
+```
+
+Phone tetap berfungsi sepenuhnya tanpa PC. Hub hanya menambah ciri.
+
+---
+
+## 1. Pasang Lekir di phone (Huawei P30 atau Android 8+)
+
+1. Di phone, buka **https://github.com/azizdigital/lekir/releases/latest** dan muat turun **Lekir.apk**.
+2. Buka fail itu. Bila ditanya, benarkan *Pasang app tidak diketahui* untuk pelayar/Files.
+3. Buka Lekir. Ikut 7 langkah persediaan (nama, gaya mata, kunci AI, bandar, pair PC, kebenaran).
+4. **Huawei P30:** Settings › Battery › App launch › Lekir › *Manage manually* dan hidupkan ketiga-tiga suis. Tanpa ini, EMUI akan mematikan Lekir dan alarm.
+5. Suara: pasang **Speech Services by Google** dan **Google** dari Play Store / AppGallery, kemudian Settings › Bahasa & input › Text-to-speech › pilih Google. Muat turun suara Bahasa Melayu atau Indonesia.
+
+> Mahu Lekir jadi skrin utama phone (mod kiosk)? Settings Lekir › Android › *Jadikan Lekir skrin utama*.
+
+### Kunci AI (percuma)
+
+| Kunci | Dari mana | Untuk |
+|---|---|---|
+| Gemini (wajib) | https://aistudio.google.com/apikey | Mod Live (perbualan suara), vision, terjemah |
+| Groq (pilihan) | https://console.groq.com/keys | Otak sandaran bila Gemini sibuk |
+| Claude API (pilihan) | https://console.anthropic.com | Hanya jika tiada Hub PC. Dengan Hub, Lekir guna Claude Code pelan Pro awak |
+
+Masukkan kunci di Lekir › Settings › Otak AI, atau sekali sahaja di Hub PC (Hub akan kongsi ke phone yang dipair). **Jangan kongsi kunci dengan sesiapa.**
+
+---
+
+## 2. Pasang Lekir Hub di PC Windows
+
+Perlu: Windows 10/11, [Node.js LTS](https://nodejs.org) (versi 20 atau lebih baharu).
+
+1. Muat turun repo ini: butang hijau **Code › Download ZIP**, kemudian extract (contoh ke `Documents\lekir`).
+2. Buka folder `hub` dan klik dua kali **`Mula Lekir Hub.cmd`**. Kali pertama ia akan memasang (beberapa minit).
+3. Panel Lekir Hub akan terbuka dan ikon Lekir muncul di tray (sebelah jam).
+
+Atau melalui terminal:
+
+```powershell
+cd lekir\hub
+npm install
+npm start
+```
+
+### Pair phone dengan PC
+
+Lekir Hub hanya menerima phone melalui rangkaian yang awak percaya:
+
+| Cara | Bila guna | Langkah |
+|---|---|---|
+| **Hotspot PC** | Kafe, tempat awam (paling selamat) | Windows Settings › Network & internet › Mobile hotspot › On. Sambungkan phone ke hotspot itu |
+| **WiFi rumah** | Di rumah | Panel Hub › Tetapan › *Tambah WiFi semasa* |
+| **Kabel USB** | Tiada WiFi | Hidupkan USB debugging, kemudian `adb reverse tcp:8787 tcp:8787` |
+
+Kemudian: Panel Hub › **Pair phone** › di phone: Lekir › Settings › Hub PC › **Pair dengan PC (imbas QR)**.
+
+Sambungan disulitkan (TLS) dan phone menyemak cap jari sijil hub dari QR, jadi PC lain di WiFi yang sama tidak boleh menyamar jadi hub. Boleh pair banyak phone/tablet; ingatan dikongsi antara semuanya.
+
+### Claude Code (pelan Claude Pro)
+
+1. Buka PowerShell dan pasang Claude Code: `irm https://claude.ai/install.ps1 | iex` (panduan penuh: https://code.claude.com/docs/en/setup).
+2. Buka tetingkap PowerShell baharu, taip `claude` dan log masuk dengan akaun Claude Pro.
+3. Panel Hub › Claude Code › **Sambungkan Claude Code dengan Lekir**.
+
+Selepas itu:
+- Soalan susah dari Lekir dijawab oleh Claude (Settings Lekir › Otak AI › *Soalan susah guna Claude melalui pelan Pro*).
+- "Lekir, ubah app OceanWATCH, tukar warna tajuk jadi biru" → Claude Code ubah salinan di PC, Lekir bacakan ringkasan, dan **hanya push ke GitHub bila awak kata Ya**. Perlu [Git](https://git-scm.com) yang sudah log masuk GitHub.
+- Dalam Claude Code, Claude boleh guna `lekir_say`, `lekir_alert`, `lekir_remind`, `lekir_emotion`, `lekir_status`, dan Lekir akan beritahu awak bila Claude Code siap kerja.
+
+Pelan Claude Pro untuk kegunaan peribadi. Jangan kongsi Hub dengan orang lain.
+
+### Mesyuarat (transkrip offline)
+
+Panel Hub › Mesyuarat › **Pasang / muat turun model** (sekali, model `small` 466 MB). Kemudian di phone: "Lekir, mula rakam mesyuarat". Audio dihantar ke PC dan ditranskrip oleh whisper.cpp tanpa internet. Hasil di `Documents\Lekir\Mesyuarat` (.txt, .srt, .wav). Butang *Buat minit* menulis minit mesyuarat dengan Claude/Gemini.
+
+### Emel, OBS, stream deck
+
+- **Gmail:** buat [kata laluan app](https://myaccount.google.com/apppasswords) (perlu 2-Step Verification), isi di Panel Hub › Tetapan. Lekir sentiasa tunjuk draf dan minta "Ya" sebelum hantar.
+- **OBS:** OBS › Tools › WebSocket Server Settings › Enable. Isi kata laluan di Tetapan Hub.
+- **Stream deck:** Panel Hub › Stream deck. Setiap butang boleh dipanggil dengan suara: "Lekir, mute mic".
+
+---
+
+## 3. Apa yang Lekir boleh buat
+
+- Berbual dengan suara (Gemini Live), faham BM + English bercampur. Mod klasik (STT → AI → TTS) sebagai sandaran.
+- Tiga gaya mata: Minimal, HUD, Pixel. Boleh tukar ikut masa.
+- Waktu solat JAKIM ikut zon, azan, peringatan sebelum waktu, briefing pagi, cuaca.
+- Peringatan, alarm, timer dan Pomodoro dengan suara (berbunyi walaupun skrin tutup).
+- "Ini apa?" — kamera + AI. Isyarat tangan: 👍 ya dan 👎 tak (semasa Lekir bertanya), ✋ panggil Lekir / hentikan cakap atau alarm, 🤟 sayang.
+- Ingatan tempatan. Fakta "rahsia" tidak pernah dihantar ke AI.
+- Terjemah BM / English / Mandarin / Tamil / Arab, termasuk offline (ML Kit) dan suara.
+- Buka app GitHub awak, mainkan audio dari app Wirid.
+- Kawal PC: volume, mic, muzik, kunci, tangkap skrin, buka app/laman, taip teks.
+- Mod fokus: Lekir tegur bila awak buka YouTube semasa Pomodoro.
+- Kerja berjadual: "setiap pagi hari bekerja pukul 8, ringkaskan berita teknologi".
+
+## 4. Keselamatan
+
+- Hub hanya terima phone dari hotspot PC, USB, atau WiFi yang awak tanda dipercayai. Di WiFi kafe, hub tidak terima sambungan.
+- Setiap phone perlukan token dari QR. *Tukar token* di panel memutuskan semua phone serta-merta.
+- Tindakan berisiko (tutup PC, emel, push ke GitHub) perlu pengesahan. *Tutup PC* dan *restart* dimatikan secara asal.
+- Kunci API di PC disulitkan dengan Windows DPAPI.
+
+## 5. Struktur repo
+
+| Folder | Isi |
+|---|---|
+| `app/` | Lekir (HTML/JS): muka, suara, otak, alat. Dikongsi oleh APK dan muka desktop |
+| `android/` | Projek APK (WebView + jambatan native: STT/TTS, alarm, ML Kit, soket berpin) |
+| `hub/` | Lekir Hub (Electron): pelayan, kawalan PC, Claude Code, Whisper, panel |
+| `docs/` | [Protokol](docs/PROTOCOL.md), [masalah biasa](docs/TROUBLESHOOTING.md) |
+
+APK dibina automatik oleh GitHub Actions setiap kali `app/` atau `android/` berubah.
+
+Lihat [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) jika ada masalah, dan [THIRD_PARTY.md](THIRD_PARTY.md) untuk lesen komponen luar.

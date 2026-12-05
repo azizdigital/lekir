@@ -1,0 +1,31 @@
+{
+  "name": "lekir-hub",
+  "version": "1.0.0",
+  "description": "Lekir Hub PC: sambungan selamat dengan phone Lekir, kawalan PC, stream deck, Claude Code, Whisper offline",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "author": "azizdigital",
+  "scripts": {
+    "start": "electron .",
+    "setup-claude": "node bin/setup-claude.js",
+    "mcp": "node mcp/lekir-mcp.js",
+    "check": "node bin/check.js",
+    "test": "node test/server.test.js && node test/whisper.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "nodemailer": "^7.0.13",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
+    "systeminformation": "^5.33.31",
+    "ws": "^8.23.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

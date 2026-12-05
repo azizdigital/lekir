@@ -221,7 +221,7 @@
     else $('meetTime').textContent = '';
   }, 1000);
   L.on('link', on => {
-    const c = $('hubChip'); c.hidden = !L.S.hub.token; c.textContent = on ? `PC: ${L.link.hubName || L.S.hub.name}` : 'PC: terputus';
+    const c = $('hubChip'); c.hidden = !L.S.hub.token && !L.electron; c.textContent = on ? `PC: ${L.link.hubName || L.S.hub.name}` : 'PC: terputus';
     if (screen === 'deck') U.renderDeck();
   });
 })();

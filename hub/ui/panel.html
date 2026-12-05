@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Lekir Hub</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><canvas id="eyes" width="88" height="44"></canvas><div><b>Lekir Hub</b><small id="verLabel">v1.0.0</small></div></div>
+  <nav id="nav">
+    <button data-tab="home" class="on"><i>◉</i>Utama</button>
+    <button data-tab="pair"><i>▦</i>Pair phone</button>
+    <button data-tab="deck"><i>▣</i>Stream deck</button>
+    <button data-tab="claude"><i>✦</i>Claude Code</button>
+    <button data-tab="meet"><i>≋</i>Mesyuarat</button>
+    <button data-tab="memory"><i>❖</i>Ingatan</button>
+    <button data-tab="settings"><i>⚙</i>Tetapan</button>
+    <button data-tab="log"><i>☰</i>Log</button>
+  </nav>
+  <div class="side-foot">
+    <button id="btnFace" class="btn ghost wide">Muka Lekir di PC</button>
+    <small id="netBadge" class="badge">…</small>
+  </div>
+</aside>
+
+<main>
+  <!-- UTAMA -->
+  <section id="tab-home" class="tab on">
+    <h1>Selamat datang</h1>
+    <div class="grid3">
+      <div class="card stat"><small>Peranti bersambung</small><b id="stDevices">0</b><span id="stDevicesNote" class="muted">Belum ada phone</span></div>
+      <div class="card stat"><small>Rangkaian</small><b id="stNet">…</b><span id="stNetNote" class="muted"></span></div>
+      <div class="card stat"><small>Claude Code</small><b id="stClaude">…</b><span id="stClaudeNote" class="muted"></span></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Peranti</h2>
+        <div id="devList" class="list"><p class="muted">Tiada phone bersambung. Pergi ke <a href="#" data-goto="pair">Pair phone</a>.</p></div>
+      </div>
+      <div class="card">
+        <h2>Cakap melalui Lekir</h2>
+        <p class="muted">Taip sesuatu dan phone Lekir akan menyebutnya.</p>
+        <div class="row"><input id="sayText" placeholder="Contoh: Dah masuk waktu rehat!"><button id="btnSay" class="btn">Sebut</button></div>
+        <div class="row gap">
+          <button class="btn ghost" data-cmd="listen">Panggil Lekir</button>
+          <button class="btn ghost" data-cmd="stop">Senyap</button>
+          <button class="btn ghost" data-look="minimal">Minimal</button>
+          <button class="btn ghost" data-look="hud">HUD</button>
+          <button class="btn ghost" data-look="pixel">Pixel</button>
+        </div>
+        <h2 class="mt">Semakan</h2>
+        <ul id="checklist" class="checks"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAIR -->
+  <section id="tab-pair" class="tab">
+    <h1>Pair phone dengan QR</h1>
+    <div class="grid2">
+      <div class="card center">
+        <img id="qrImg" alt="QR pairing" class="qr">
+        <p class="muted small">Phone: Lekir › Settings › Hub PC › <b>Pair dengan PC (imbas QR)</b></p>
+        <div class="row gap center"><button id="btnQrRefresh" class="btn ghost">Muat semula QR</button><button id="btnRotate" class="btn danger ghost">Tukar token (putuskan semua)</button></div>
+      </div>
+      <div class="card">
+        <h2>Cara sambung</h2>
+        <ol class="steps">
+          <li><b>Hotspot PC</b> (paling selamat di kafe): Windows Settings › Network › Mobile hotspot › On. Sambungkan phone ke hotspot itu.</li>
+          <li><b>WiFi rumah</b>: tanda WiFi itu sebagai dipercayai di bawah, kemudian phone dan PC guna WiFi yang sama.</li>
+          <li><b>Kabel USB</b>: hidupkan USB debugging di phone, kemudian jalankan <code>adb reverse tcp:8787 tcp:8787</code>.</li>
+        </ol>
+        <div class="callout" id="pairNet"></div>
+        <h2 class="mt">Alamat dalam QR</h2>
+        <ul id="qrUrls" class="mono small"></ul>
+        <p class="small muted">Cap jari sijil: <span id="fp" class="mono"></span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DECK -->
+  <section id="tab-deck" class="tab">
+    <h1>Stream deck</h1>
+    <p class="muted">Butang ini muncul di phone (leret ke kiri dari muka Lekir) dan boleh dipanggil dengan suara: "Lekir, <i>nama butang</i>".</p>
+    <div class="deck-wrap">
+      <div class="card">
+        <div class="row between"><div id="deckTabs" class="tabs"></div><div class="row gap"><button id="btnPageAdd" class="btn ghost small">+ Halaman</button><button id="btnPageRename" class="btn ghost small">Namakan</button><button id="btnPageDel" class="btn ghost small danger">Padam</button></div></div>
+        <div id="deckGrid" class="deck-grid"></div>
+        <div class="row gap mt"><button id="btnBtnAdd" class="btn ghost">+ Butang</button><span class="grow"></span><button id="btnDeckReset" class="btn ghost danger">Set asal</button><button id="btnDeckSave" class="btn">Simpan ke phone</button></div>
+      </div>
+      <div class="card" id="btnEditor">
+        <h2>Butang</h2>
+        <p class="muted">Pilih butang untuk diubah.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLAUDE -->
+  <section id="tab-claude" class="tab">
+    <h1>Claude Code</h1>
+    <div class="grid2">
+      <div class="card">
+        <h2>Status</h2>
+        <div id="claudeStatus" class="muted">Menyemak…</div>
+        <ol class="steps small">
+          <li>Pasang Claude Code: buka PowerShell dan taip <code>irm https://claude.ai/install.ps1 | iex</code> (<a href="#" data-url="https://code.claude.com/docs/en/setup">panduan</a>).</li>
+          <li>Buka PowerShell baharu, taip <code>claude</code> sekali dan log masuk dengan akaun Claude Pro awak.</li>
+          <li>Tekan butang di bawah supaya Claude Code boleh bercakap dengan Lekir (MCP) dan beritahu Lekir bila kerja siap.</li>
+        </ol>
+        <div class="row gap"><button id="btnClaudeSetup" class="btn">Sambungkan Claude Code dengan Lekir</button><button id="btnClaudeRecheck" class="btn ghost">Semak semula</button></div>
+        <p class="small muted">Pelan Claude Pro untuk kegunaan peribadi awak sahaja. Jangan kongsi hub ini dengan orang lain.</p>
+        <h2 class="mt">Cuba tanya</h2>
+        <div class="row"><input id="claudeQ" placeholder="Contoh: terangkan apa itu MCP dalam 3 ayat"><button id="btnClaudeAsk" class="btn">Tanya</button></div>
+        <pre id="claudeA" class="out"></pre>
+      </div>
+      <div class="card">
+        <h2>Kerja berjadual</h2>
+        <p class="muted small">Lekir akan buat dan bacakan hasilnya. Contoh masa: <code>weekdays 08:00</code>, <code>daily 21:30</code>, <code>jumaat 9:00 malam</code>, <code>2026-12-31 20:00</code>.</p>
+        <div class="row"><input id="jobWhen" placeholder="Bila" style="max-width:170px"><input id="jobPrompt" placeholder="Apa yang perlu dibuat"><button id="btnJobAdd" class="btn">Tambah</button></div>
+        <div id="jobList" class="list"></div>
+        <h2 class="mt">App GitHub awak</h2>
+        <p class="muted small">Cakap di phone: "Lekir, ubah app Dashboard Cuaca, tambah butang refresh". Claude Code ubah di PC, Lekir tunjuk ringkasan, dan hanya push bila awak kata Ya. Perlu Git di PC yang sudah log masuk GitHub.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MESYUARAT -->
+  <section id="tab-meet" class="tab">
+    <h1>Mesyuarat (transkrip offline)</h1>
+    <div class="grid2">
+      <div class="card">
+        <h2>Whisper</h2>
+        <div id="whisperStatus" class="muted">…</div>
+        <label class="field">Model
+          <select id="whisperModel"></select>
+        </label>
+        <label class="field">Bahasa
+          <select id="whisperLang"><option value="auto">Auto (BM + English bercampur)</option><option value="ms">Bahasa Melayu</option><option value="en">English</option><option value="zh">Mandarin</option><option value="ta">Tamil</option><option value="ar">Arab</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="whisperAuto"> Buat minit mesyuarat secara automatik bila tamat</label>
+        <div class="row gap"><button id="btnWhisperInstall" class="btn">Pasang / muat turun model</button><button id="btnMeetFolder" class="btn ghost">Buka folder</button></div>
+        <p id="whisperProgress" class="small mono"></p>
+        <p class="small muted">Audio dan transkrip disimpan di PC sahaja (Documents\Lekir\Mesyuarat). Pastikan semua peserta tahu mesyuarat dirakam.</p>
+      </div>
+      <div class="card">
+        <h2>Rakaman</h2>
+        <div id="meetList" class="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INGATAN -->
+  <section id="tab-memory" class="tab">
+    <h1>Ingatan Lekir</h1>
+    <p class="muted">Dikongsi antara semua phone yang dipair. Fakta bertanda 🔒 rahsia: tidak pernah dihantar ke mana-mana AI.</p>
+    <div class="card"><div id="memList" class="list"></div></div>
+  </section>
+
+  <!-- TETAPAN -->
+  <section id="tab-settings" class="tab">
+    <h1>Tetapan</h1>
+    <div class="grid2">
+      <div class="card">
+        <h2>Rangkaian dipercayai</h2>
+        <p class="muted small">Hub hanya terima phone melalui hotspot PC, kabel USB, atau WiFi dalam senarai ini. Di kafe, jangan tambah WiFi kafe.</p>
+        <div id="wifiList" class="chips"></div>
+        <div class="row"><input id="wifiNew" placeholder="Nama WiFi (SSID)"><button id="btnWifiAdd" class="btn ghost">Tambah</button><button id="btnWifiCurrent" class="btn ghost">Tambah WiFi semasa</button></div>
+        <label class="check"><input type="checkbox" id="allowHotspot"> Benarkan hotspot PC (192.168.137.x)</label>
+        <label class="check"><input type="checkbox" id="allowUsb"> Benarkan kabel USB (adb reverse)</label>
+        <h2 class="mt">Kebenaran kawalan PC</h2>
+        <p class="muted small">Benarkan = phone sahaja sudah cukup · Tanya di PC = keluar tetingkap di PC juga · Tutup = tidak dibenarkan.</p>
+        <div id="permList" class="perm"></div>
+      </div>
+      <div class="card">
+        <h2>Kunci AI (disimpan disulitkan di PC ini)</h2>
+        <label class="field">Kunci Gemini <input id="sec-geminiKey" type="password" placeholder="tidak berubah jika kosong"></label>
+        <label class="field">Kunci Groq <input id="sec-groqKey" type="password" placeholder="tidak berubah jika kosong"></label>
+        <label class="check"><input type="checkbox" id="shareKeys"> Beri kunci ini kepada phone yang belum ada kunci</label>
+        <h2 class="mt">Gmail (hantar emel melalui Lekir)</h2>
+        <label class="field">Alamat Gmail <input id="gmailUser" placeholder="nama@gmail.com"></label>
+        <label class="field">Kata laluan app Google <input id="sec-gmailPass" type="password" placeholder="16 huruf dari myaccount.google.com/apppasswords"></label>
+        <div class="row gap"><button id="btnEmailTest" class="btn ghost">Uji Gmail</button></div>
+        <h2 class="mt">OBS Studio</h2>
+        <label class="field">Alamat WebSocket <input id="obsUrl"></label>
+        <label class="field">Kata laluan OBS <input id="sec-obsPass" type="password" placeholder="Tools › WebSocket Server Settings"></label>
+        <h2 class="mt">Umum</h2>
+        <label class="field">Nama hub <input id="hubName"></label>
+        <label class="field">Nama awak (untuk phone baharu) <input id="sharedName"></label>
+        <label class="field">Perkataan gangguan untuk mod fokus <input id="distract"></label>
+        <label class="check"><input type="checkbox" id="startFace"> Buka muka Lekir bila hub bermula</label>
+        <label class="check"><input type="checkbox" id="autoStart"> Mulakan Lekir Hub bila Windows dihidupkan</label>
+        <div class="row gap mt"><button id="btnSaveSettings" class="btn">Simpan</button><button id="btnOpenData" class="btn ghost">Folder data hub</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" class="tab">
+    <h1>Log</h1>
+    <div class="card"><div id="logList" class="log mono small"></div></div>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<dialog id="dlg"><form method="dialog"><p id="dlgText"></p><input id="dlgInput"><div class="row gap" style="justify-content:flex-end"><button value="cancel" class="btn ghost">Batal</button><button value="ok" class="btn">OK</button></div></form></dialog>
+<script src="panel.js"></script>
+</body>
+</html>
