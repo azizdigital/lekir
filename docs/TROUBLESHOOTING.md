@@ -38,6 +38,14 @@
 
 **Whisper perlahan.** Tukar model ke `base` atau `tiny` di Panel › Mesyuarat. Transkrip tetap disimpan walaupun lambat; ia akan siap selepas mesyuarat tamat.
 
+**Transkrip di phone lambat atau phone panas.** Di Lekir › Tetapan › Transkrip mesyuarat offline, tukar ke `tiny`, atau matikan *Kemas transkrip selepas mesyuarat*. Audio tetap dirakam dan boleh ditranskrip di PC kemudian.
+
+**"Cip phone ini tidak menyokong transkrip offline".** Phone bukan arm64 atau tiada ARMv8.2 fp16/dotprod. Lekir tetap merakam; transkrip dibuat di PC bila bersambung.
+
+**Mesyuarat tidak dihantar ke PC.** Pastikan phone bersambung ke Hub (ikon hijau). Senarai di skrin Mesyuarat menunjukkan *Menunggu PC* / *Menghantar %*. Jika sambungan putus semasa menghantar, ia bermula semula secara automatik. Audio di phone hanya dipadam selepas PC sahkan fail disimpan.
+
+**Model gagal dimuat turun.** Perlu internet (huggingface.co). Ruang kosong sekurang-kurangnya 300 MB untuk `base`.
+
 **Emel gagal.** Gmail perlukan *kata laluan app* (bukan kata laluan biasa) dan 2-Step Verification. Panel › Tetapan › Uji Gmail.
 
 **OBS tak bersambung.** OBS › Tools › WebSocket Server Settings › Enable WebSocket server. Port asal 4455.

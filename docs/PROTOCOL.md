@@ -37,7 +37,7 @@ Permintaan dengan `reqId` dibalas dengan `{t:'reply', reqId, ok, text?, error?, 
 | `devPush` | `repo`, `devId` | `text` |
 | `job` | `op:'add'|'list'|'remove'`, `when`, `prompt`, `id` | `id`/`jobs` |
 | `wake` | `ts` | `wakeGrant{ok}` (satu phone sahaja menang dalam 2.5 s) |
-| `rec` | `op:'start'|'chunk'|'stop'`, `id`, `title`, `seq`, `data` (PCM16 16 kHz mono, base64) | `transcript` |
+| `rec` | `op:'start'|'chunk'|'stop'|'abort'`, `id`, `title`, `seq`, `data` (PCM16 16 kHz mono, base64). Muat naik dari phone: `start{upload:true, startedAt}`, `stop{segments?, seconds}` | `transcript` (langsung), `recAck` (muat naik), `recSaved` |
 | `focus` | `op:'start'|'stop'`, `minutes` | — |
 | `ping` | — | `pong` |
 
@@ -59,7 +59,13 @@ Permintaan dengan `reqId` dibalas dengan `{t:'reply', reqId, ok, text?, error?, 
 | `command` | `name:'listen'|'stop'|'look'`, `look?` |
 | `focus` | `op:'distracted'`, `app`, `title` |
 | `typing` | `active` |
-| `transcript` | `id`, `segments[{time,text}]`, `done?`, `file?` |
+| `transcript` | `id`, `segments[{start,end,time,text}]`, `done?`, `file?` |
+| `recAck` | `id`, `seq` — cebisan muat naik diterima mengikut turutan (phone hantar sehingga 6 belum diakui) |
+| `recSaved` | `id`, `file`, `segments?` (jika Hub yang transkrip), `minutes` — rakaman selamat di PC; phone padam audionya |
+
+### Mesyuarat offline di phone
+
+Tanpa PC, phone merakam ke fail sendiri (`filesDir/meetings/<id>.pcm`) dan mentranskrip dengan whisper.cpp dalam phone (cebisan 30 s semasa mesyuarat, kemudian "kemas" penuh selepas tamat). Bila Hub bersambung semula, phone menghantar `rec abort` (buang separuh lama), `rec start {upload:true}`, cebisan dengan `seq` berturutan (dibalas `recAck`), kemudian `rec stop {segments}`. Hub menyimpan `.wav`, `.txt`, `.srt` (nama unik; `id` yang sama dihantar semula menimpa fail yang sama), membuat minit jika `whisper.summariseUploads` (lalai hidup), dan membalas `recSaved`. Jika sambungan putus, muat naik bermula semula dari awal pada sambungan seterusnya. Fail audio di phone dipadam hanya selepas `recSaved`.
 
 ## API tempatan (untuk MCP dan hook)
 

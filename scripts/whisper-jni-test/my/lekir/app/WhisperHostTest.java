@@ -41,10 +41,18 @@ public class WhisperHostTest {
         String w = text(WhisperNative.transcribe(ctx, p1, 4, "auto", "Mesyuarat dalam Bahasa Melayu dan English.", false))
                  + text(WhisperNative.transcribe(ctx, p2, 4, "auto", "Mesyuarat dalam Bahasa Melayu dan English.", true));
         if (!w.contains("country")) throw new AssertionError("tetingkap: " + w);
-        WhisperNative.abort(true);
+        t = System.currentTimeMillis();
+        text(WhisperNative.transcribe(ctx, pcm, 4, "en", "", false));
+        System.out.println("penuh (panas): " + (System.currentTimeMillis() - t) + " ms untuk " + (pcm.length / 16) + " ms audio");
+        // batal di tengah jalan (seperti butang Batal semasa "kemas")
+        Thread killer = new Thread(() -> { try { Thread.sleep(300); } catch (InterruptedException ignored) {} WhisperNative.abort(true); });
+        killer.start(); t = System.currentTimeMillis();
         byte[] ab = WhisperNative.transcribe(ctx, pcm, 4, "en", "", false);
-        System.out.println("abort -> " + (ab == null ? "null" : ab.length + " bait"));
+        killer.join();
+        System.out.println("abort -> " + (ab == null ? "null" : ab.length + " bait") + " selepas " + (System.currentTimeMillis() - t) + " ms");
+        if (ab != null && new String(ab, StandardCharsets.UTF_8).toLowerCase().contains("ask what you can do")) throw new AssertionError("abort tidak menghentikan transkrip");
         WhisperNative.abort(false);
+        if (!text(WhisperNative.transcribe(ctx, pcm, 4, "en", "", false)).contains("country")) throw new AssertionError("selepas abort(false) gagal");
         WhisperNative.free(ctx);
         System.out.println("UJIAN JNI WHISPER LULUS");
     }

@@ -93,7 +93,13 @@ Pelan Claude Pro untuk kegunaan peribadi. Jangan kongsi Hub dengan orang lain.
 
 ### Mesyuarat (transkrip offline)
 
-Panel Hub › Mesyuarat › **Pasang / muat turun model** (sekali, model `small` 466 MB). Kemudian di phone: "Lekir, mula rakam mesyuarat". Audio dihantar ke PC dan ditranskrip oleh whisper.cpp tanpa internet. Hasil di `Documents\Lekir\Mesyuarat` (.txt, .srt, .wav). Butang *Buat minit* menulis minit mesyuarat dengan Claude/Gemini.
+**100% offline di phone (tanpa PC, tanpa WiFi):** Lekir › Tetapan › *Transkrip mesyuarat offline* › pilih `base` › **Muat turun model ini** (sekali, ~142 MB, guna WiFi). Kemudian di bilik mesyuarat: "Lekir, mula rakam mesyuarat". Transkrip keluar semasa mesyuarat (setiap ~30 s), dan selepas "berhenti rakam" Lekir *kemas* semula seluruh rakaman supaya lebih tepat. Bila phone bersambung semula ke Hub, audio + transkrip dihantar ke PC, minit dibuat, dan barulah audio di phone dipadam.
+
+**Dengan PC:** Panel Hub › Mesyuarat › **Pasang / muat turun model** (sekali, model `small` 466 MB). Jika phone bersambung ke Hub semasa mula rakam, audio dihantar terus ke PC dan ditranskrip oleh whisper.cpp di PC. Jika sambungan putus di tengah mesyuarat, rakaman diteruskan dalam phone dan dihantar penuh kemudian (tiada rakaman terbelah).
+
+Hasil di `Documents\Lekir\Mesyuarat` (.txt, .srt, .wav). Butang *Buat minit* menulis minit mesyuarat dengan Claude/Gemini (perlu PC/internet).
+
+Transkrip dalam phone perlukan phone 64-bit (arm64) dengan ARMv8.2 (fp16 + dotprod) — Huawei P30 (Kirin 980) ada. Phone lain akan tetap merakam dan menghantar ke PC untuk ditranskrip.
 
 ### Emel, OBS, stream deck
 
