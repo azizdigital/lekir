@@ -18,9 +18,10 @@ endif()
 
 set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
-# ggml dipaut statik ke dalam liblekirwhisper.so; tanpa OpenMP (libomp.so tidak dibungkus oleh Android)
+# ggml dipaut statik ke dalam liblekirwhisper.so. OpenMP WAJIB hidup: tanpanya penyahkod ~45x lebih perlahan
+# (diukur di CI: 600 ms vs 13 ms setiap token). libomp dipaut statik (-static-openmp) supaya tiada libomp.so.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP ON CACHE BOOL "" FORCE)
 set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
 
 add_library(lekirwhisper SHARED
@@ -41,6 +42,7 @@ FetchContent_MakeAvailable(ggml)
 
 find_library(LOG_LIB log)
 target_link_libraries(lekirwhisper ${LOG_LIB} android ggml)
+target_link_options(lekirwhisper PRIVATE -fopenmp -static-openmp)
 
 target_include_directories(lekirwhisper PRIVATE
     ${WHISPER_LIB_DIR}
