@@ -115,6 +115,8 @@ Transkrip dalam phone perlukan phone 64-bit (arm64) dengan ARMv8.2 (fp16 + dotpr
 - UI dalam Bahasa Melayu atau English (Settings › Bahasa / Language; panel Hub: butang BM/EN).
 - 250 soal jawab offline (sembang & emosi, pengetahuan am & Malaysia, cara guna Lekir) dijawab terus tanpa internet. Dicuba dulu sebelum AI dalam mod biasa dan bila menaip; dalam Mod Live, Gemini menjawab terus.
 - Berbual dengan suara (Gemini Live, 8 suara lelaki/perempuan; asal: Charon), faham BM + English bercampur. Mod klasik (STT → AI → TTS) sebagai sandaran.
+- Suara offline dalam APK (tanpa internet, tanpa Google): Bahasa Melayu (Meta MMS) dan English British lelaki/perempuan (Piper), melalui sherpa-onnx. Nombor, masa dan RM dibaca sebagai perkataan BM. Enjin Google kekal sebagai sandaran.
+- Persona asli: **Lekir** (asal), **British** (lelaki, tenang & formal) dan **Taktikal** (perempuan, tegas & cekap), dengan nama pilihan sendiri. Persona mengubah gaya jawapan, suara Mod Live dan suara offline. Ini gaya ciptaan sendiri, bukan tiruan suara pelakon atau watak filem.
 - Tiga gaya mata: Minimal, HUD, Pixel. Boleh tukar ikut masa.
 - Waktu solat JAKIM ikut zon, azan, peringatan sebelum waktu, briefing pagi, cuaca.
 - Peringatan, alarm, timer dan Pomodoro dengan suara (berbunyi walaupun skrin tutup).
@@ -133,7 +135,14 @@ Transkrip dalam phone perlukan phone 64-bit (arm64) dengan ARMv8.2 (fp16 + dotpr
 - Tindakan berisiko (tutup PC, emel, push ke GitHub) perlu pengesahan. *Tutup PC* dan *restart* dimatikan secara asal.
 - Kunci API di PC disulitkan dengan Windows DPAPI.
 
-## 5. Struktur repo
+## 5. Kredit & lesen komponen
+
+- **sherpa-onnx** v1.13.8 (k2-fsa, Apache-2.0): enjin suara offline. Kelas Java dalam `android/app/src/main/java/com/k2fsa/` ialah salinan antara muka Kotlinnya.
+- **Meta MMS-TTS** Bahasa Melayu (`zlm`, CC-BY-NC-4.0): suara BM offline. **Bukan komersial sahaja** — sesuai untuk kegunaan peribadi; jangan jual atau edar APK ini secara komersial. Model ONNX dari willwade/mms-tts-multilingual-models-onnx.
+- **Piper** (rhasspy) `en_GB-alan-medium` dan `en_GB-jenny_dioco-medium`: suara English British. Semak kad model setiap suara di huggingface.co/rhasspy/piper-voices sebelum sebarang kegunaan selain peribadi.
+- **whisper.cpp** v1.9.5 (MIT): transkrip mesyuarat offline. Model `ggml-base` (MIT, OpenAI Whisper).
+
+## 6. Struktur repo
 
 | Folder | Isi |
 |---|---|

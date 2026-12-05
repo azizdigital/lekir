@@ -8,6 +8,8 @@ Pemilik: azizdigital (Malaysia, BM + English). Jawab dalam Bahasa Melayu santai 
 - `hub/` — Electron. `src/server.js` (wss + API tempatan), `src/pc.js` + `src/ps/*.ps1` (kawalan Windows), `src/claude.js`, `src/whisper.js`, `ui/panel.*`, `mcp/lekir-mcp.js`.
 - Protokol: `docs/PROTOCOL.md`. Kemas kini dokumen ini bila menambah mesej.
 - Transkrip offline di phone: `android/app/src/main/cpp/` (lekir_whisper.c + whisper.cpp v1.9.5 diklon oleh CI, tidak dicommit), `WhisperEngine.java`, `MeetingStore.java`, `app/js/meeting.js`. OpenMP mesti kekal hidup (tanpanya ~45x lebih perlahan). Ujian JNI hos: `.github/workflows/whisper-jni.yml`.
+- Suara offline: `VoiceEngine.java` + `MalayText.java` + kelas `com.k2fsa.sherpa.onnx.*` (salinan Tts.kt v1.13.8: nama medan mesti sama dengan JNI). Model dibungkus oleh CI (`scripts/tts/fetch-voices.sh`, tidak dicommit). Ujian: `.github/workflows/tts-test.yml`. Jangan naik ke sherpa-onnx v2 tanpa uji: v2 buang espeak (Piper perlukan lexicon).
+- Persona (`L.persona` dalam `speech.js`) ialah gaya asli. Jangan tiru suara/watak sebenar (pelakon, watak filem).
 
 ## Peraturan
 - Jangan commit rahsia: keystore, `.env`, kunci API, `config.json` hub. Keystore dalam repo hanya versi disulitkan (`android/signing/lekir.jks.enc`).
