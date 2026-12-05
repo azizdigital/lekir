@@ -78,6 +78,10 @@
       <div class="meter"><div><b>${u.live}</b>minit Live</div><div><b>${u.gemini}</b>soalan Gemini</div><div><b>${u.groq}</b>soalan Groq</div><div><b>${u.claude}</b>soalan Claude</div><div><b>${u.search}</b>carian</div><div><b>${u.offline || 0}</b>jawapan offline</div></div>
       ${isApk ? `<h3>Android</h3><div class="row-inline">${f.btn('btnBattery', 'Benarkan jalan di belakang (bateri)')}${f.btn('btnLauncher', 'Jadikan Lekir skrin utama')}${f.btn('btnAppInfo', 'Kebenaran app')}</div>
         <p class="note">Huawei: Settings › Apps › Launch › Lekir › "Manage manually", hidupkan ketiga-tiga suis.</p>` : ''}
+      <h3>Diagnostik</h3>
+      <p class="note">Rekod masa Lekir (sambungan Live, berapa lama Gemini menjawab, panggilan internet, muat suara). Tiada kunci API atau isi perbualan penuh.</p>
+      <div class="row-inline">${f.btn('btnDiagCopy', 'Salin log')}${f.btn('btnDiagShow', 'Tunjuk 30 baris terakhir')}</div>
+      <pre id="diagOut" class="diag-pre" hidden></pre>
       <h3>Data</h3>
       <div class="row-inline">${f.btn('btnSetup', 'Ulang setup')}${f.btn('btnClearChat', 'Padam sejarah sembang')}</div>
       <p class="note">Lekir ${L.version} · ${L.platform}</p>`;
@@ -130,6 +134,16 @@
     if (id === 'btnWhDl') { L.whisperLocal.download(L.S.meetModel); L.ui.toast(L.t('Memuat turun model transkrip…'), 4000); setTimeout(render, 800); }
     if (id === 'btnWhDel' && await L.ui.confirm(L.t('Padam model transkrip ini dari phone?'))) { L.whisperLocal.remove(L.S.meetModel); render(); }
     if (id === 'btnTtsSettings') L.native.openSettings('tts');
+    if (id === 'btnDiagShow') { const o = L.$('diagOut'); o.hidden = false; o.textContent = L.diag.lines(30).join('\n') || '(kosong)'; }
+    if (id === 'btnDiagCopy') {
+      const txt = L.diag.report();
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch (er) {
+        const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+        try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove();
+      }
+      L.ui.toast(L.t(ok ? 'Log disalin. Tampal dalam chat Claude.' : 'Tak dapat salin. Tekan "Tunjuk" dan ambil gambar skrin.'), 4000);
+    }
     if (id === 'btnBattery') L.native.openSettings('battery');
     if (id === 'btnLauncher') L.native.openSettings('launcher');
     if (id === 'btnAppInfo') L.native.openSettings('app');

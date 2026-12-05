@@ -298,5 +298,16 @@
     },
     note(role, text) { remember(role, text); }
   };
+  /* bar status + log masa untuk setiap soalan (mod biasa / menaip) */
+  const askRaw = B.ask;
+  B.ask = async function (text, opts = {}) {
+    const t0 = Date.now(); L.diag && L.diag.mark('soalan', String(text).slice(0, 80));
+    if (!opts.skipLocal) L.busy && L.busy.set('think', 'Berfikir…');
+    try {
+      const r = await askRaw.call(B, text, opts);
+      L.diag && L.diag.mark('jawapan', `${((Date.now() - t0) / 1000).toFixed(1)} s · ${String(r && r.text || '').slice(0, 60)}`);
+      return r;
+    } finally { if (!opts.skipLocal) L.busy && L.busy.clear('think'); }
+  };
   function remember(role, content) { history.push({ role, content }); saveHistory(); }
 })();

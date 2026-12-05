@@ -41,14 +41,14 @@
 
   window.LekirNative.onWhisper = (type, json) => {
     let o = {}; try { o = JSON.parse(json); } catch (e) { return; }
-    if (type === 'dl') { L.emit('whisperDl', o); if (o.done) L.ui.toast(L.t('Model transkrip sedia ✓')); else if (o.error) L.ui.toast(L.t('Muat turun model gagal: ') + o.error); return; }
+    if (type === 'dl') { if (L.busy) { if (o.done || o.error) L.busy.clear('wdl'); else L.busy.set('wdl', 'Muat turun model transkrip', { pct: o.pct >= 0 ? o.pct : undefined }); } L.emit('whisperDl', o); if (o.done) L.ui.toast(L.t('Model transkrip sedia ✓')); else if (o.error) L.ui.toast(L.t('Muat turun model gagal: ') + o.error); return; }
     const j = jobs[o.job]; if (!j) return;
     const m = get(j.id); if (!m) { delete jobs[o.job]; return; }
     if (type === 'seg') {
       delete jobs[o.job];
       if (o.ok) { const add = addSegs(m, o.segments); put(m); if (cur && cur.id === m.id) L.emit('transcript', m.segments, add); }
     } else if (type === 'progress') {
-      m.progress = o.pct; put(m); L.emit('meetings', load());
+      m.progress = o.pct; put(m); L.emit('meetings', load()); if (L.busy) { if (o.pct >= 100) L.busy.clear('refine'); else L.busy.set('refine', 'Kemas transkrip mesyuarat', { pct: o.pct }); }
     } else if (type === 'file') {
       delete jobs[o.job];
       if (o.ok && Array.isArray(o.segments) && o.segments.length) { m.segments = []; addSegs(m, o.segments); m.refined = true; }

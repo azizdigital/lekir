@@ -102,7 +102,12 @@
 
   /* ---------------- TTS ---------------- */
   let speakResolve = null, speakId = 0, stopFlag = false;
+  const VNAME = { ms: 'Bahasa Melayu', en_male: 'English (lelaki)', en_female: 'English (perempuan)' };
   window.LekirNative.onTts = (type, id) => {
+    /* suara offline sedang dimuat di latar: tunjuk di bar status */
+    if (type === 'loading') { L.busy && L.busy.set('voice-' + id, `Memuat suara offline ${VNAME[id] || id}…`); L.diag && L.diag.mark('suara: muat', id); return; }
+    if (type === 'ready' || type === 'loadfail') { L.busy && L.busy.clear('voice-' + id); L.diag && L.diag.mark('suara: ' + (type === 'ready' ? 'sedia' : 'gagal'), id); if (type === 'ready') L.busy && L.busy.flash('voice-ok', `Suara offline ${VNAME[id] || id} sedia`, 1800); return; }
+    if (type === 'start') L.diag && L.diag.mark('suara: mula', 'offline');
     if ((type === 'end' || type === 'error') && speakResolve && Number(id) === speakId) { const r = speakResolve; speakResolve = null; r(); }
   };
   const voices = () => { try { return window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { return []; } };

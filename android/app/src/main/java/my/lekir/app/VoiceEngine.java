@@ -77,8 +77,9 @@ class VoiceEngine {
         loader.submit(() -> {
             try {
                 while (paused) Thread.sleep(1000);
+                act.callJs("onTts", "loading", key);
                 load(key);
-            } catch (Throwable e) { Log.w(TAG, "muat " + key + ": " + e); }
+            } catch (Throwable e) { Log.w(TAG, "muat " + key + ": " + e); act.callJs("onTts", "loadfail", key); }
             finally { queued.remove(key); }
         });
     }

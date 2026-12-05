@@ -127,15 +127,23 @@
     const method = opts.method || 'GET';
     const headers = opts.headers || {};
     const body = opts.body == null ? '' : (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body));
+    /* log masa setiap panggilan rangkaian (tanpa query string: kunci API tidak direkod) */
+    const t0 = Date.now(), what = method + ' ' + String(url).split('?')[0].replace(/^https?:\/\//, '').slice(0, 90);
+    const note = (st) => { try { L.diag && L.diag.mark('http', `${what} → ${st} · ${((Date.now() - t0) / 1000).toFixed(1)} s`); } catch (e) {} };
     if (opts.native && L.native && L.native.http) {
-      const r = await L.nativeCall('http', [method, url, JSON.stringify(headers), body], opts.timeout || 60000);
-      return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => r.body, json: async () => JSON.parse(r.body) };
+      try {
+        const r = await L.nativeCall('http', [method, url, JSON.stringify(headers), body], opts.timeout || 60000);
+        note(r.status);
+        return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => r.body, json: async () => JSON.parse(r.body) };
+      } catch (e) { note('gagal ' + e.message); throw e; }
     }
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), opts.timeout || 60000);
     try {
       const res = await fetch(url, { method, headers, body: method === 'GET' ? undefined : body, signal: ctl.signal });
+      note(res.status);
       return res;
-    } finally { clearTimeout(to); }
+    } catch (e) { note('gagal ' + (e.name === 'AbortError' ? 'had masa' : e.message)); throw e; }
+    finally { clearTimeout(to); }
   };
 })();

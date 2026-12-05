@@ -38,7 +38,11 @@
     'Mula rakam mesyuarat? Pastikan semua peserta tahu mesyuarat ini dirakam.': 'Start recording the meeting? Make sure everyone knows it is being recorded.', 'Dibatalkan': 'Cancelled',
     'Rakaman bermula; transkrip di PC.': 'Recording started; transcript on the PC.', 'Rakaman bermula; disimpan dalam phone sehingga PC bersambung.': 'Recording started; kept on the phone until the PC connects.',
     'Tiada kunci Gemini untuk terjemah online': 'No Gemini key for online translation', 'Terjemah offline perlukan APK Lekir': 'Offline translation needs the Lekir APK', 'APK sahaja': 'APK only',
-    'Kamera tidak tersedia': 'Camera unavailable', 'Persona': 'Persona', 'Lekir (asal)': 'Lekir (original)', 'Nama persona ini': 'This persona\'s name', 'Nama pilihan awak. Wake word kekal "Lekir".': 'Any name you like. The wake word stays "Lekir".',
+    'Kamera tidak tersedia': 'Camera unavailable', 'Berfikir…': 'Thinking…', 'Menyambung ke Gemini…': 'Connecting to Gemini…', 'Menunggu jawapan Gemini…': 'Waiting for Gemini…', 'Gemini sedang dengar…': 'Gemini is listening…',
+    'Tiada internet': 'No internet', 'Internet kembali': 'Internet is back', 'Muat turun model transkrip': 'Downloading transcript model', 'Kemas transkrip mesyuarat': 'Refining meeting transcript',
+    'Diagnostik': 'Diagnostics', 'Salin log': 'Copy log', 'Tunjuk 30 baris terakhir': 'Show last 30 lines', 'Log disalin. Tampal dalam chat Claude.': 'Log copied. Paste it into the Claude chat.',
+    'Tak dapat salin. Tekan "Tunjuk" dan ambil gambar skrin.': 'Could not copy. Tap "Show" and take a screenshot.',
+    'Rekod masa Lekir (sambungan Live, berapa lama Gemini menjawab, panggilan internet, muat suara). Tiada kunci API atau isi perbualan penuh.': 'Lekir timing log (Live connection, how long Gemini takes, internet calls, voice loading). No API keys or full conversations.', 'Persona': 'Persona', 'Lekir (asal)': 'Lekir (original)', 'Nama persona ini': 'This persona\'s name', 'Nama pilihan awak. Wake word kekal "Lekir".': 'Any name you like. The wake word stays "Lekir".',
     'Suara mod biasa': 'Classic mode voice', 'Dalam Lekir (offline, BM + English)': 'Built into Lekir (offline, Malay + English)', 'Dalam Lekir (tiada dalam APK ini)': 'Built into Lekir (not in this APK)', 'Enjin Android (Google)': 'Android engine (Google)', 'Gambar tidak diambil': 'No photo taken', 'Kamera belakang': 'Back camera', 'Kamera depan': 'Front camera', 'Tukar kamera': 'Switch camera', 'Ambil gambar': 'Take photo', 'Kamera': 'Camera',
     'Halakan kamera, kemudian tekan butang bulat': 'Aim the camera, then tap the round button', 'Tunjuk benda tu, kemudian tekan butang bulat': 'Show me the thing, then tap the round button',
     'Halakan kamera ke tulisan, kemudian tekan butang bulat': 'Aim the camera at the text, then tap the round button', 'Okay, tak jadi ambil gambar.': 'Okay, no photo then.',
@@ -119,6 +123,10 @@
 
   /* corak untuk teks yang ada nilai di dalamnya: [regex BM, ganti English] */
   const P = [
+    [/^Memuat suara offline (.+)…$/, (m, v) => `Loading offline voice ${v.replace('Bahasa Melayu', 'Malay').replace('lelaki', 'male').replace('perempuan', 'female')}…`],
+    [/^Suara offline (.+) sedia$/, (m, v) => `Offline voice ${v.replace('Bahasa Melayu', 'Malay').replace('lelaki', 'male').replace('perempuan', 'female')} ready`],
+    [/^Gemini jawab dalam (.+)$/, (m, v) => `Gemini answered in ${v}`], [/^Live sedia \((.+)\)$/, (m, v) => `Live ready (${v})`],
+    [/^Internet perlahan: (\d+) KB audio belum dihantar$/, (m, v) => `Slow internet: ${v} KB of audio not sent yet`], [/^Menjalankan (.+)…$/, (m, v) => `Running ${v}…`],
     [/^(.+) · lelaki British, tenang & formal$/, (m, n) => `${n} · British male, calm & formal`],
     [/^(.+) · perempuan, tegas & cekap$/, (m, n) => `${n} · female, firm & efficient`],
     [/^Mod Live guna suara (.+?)\. Mod biasa guna suara offline (.+?) \+ Bahasa Melayu\.$/, (m, a, b) => `Live mode uses the voice ${a.replace('dengan loghat British', 'with a British accent').replace(', tegas', ', firm')}. Classic mode uses the offline ${b.replace('English British lelaki', 'British English male').replace('English British perempuan', 'British English female')} voice + Malay.`],
