@@ -7,6 +7,7 @@ Pemilik: azizdigital (Malaysia, BM + English). Jawab dalam Bahasa Melayu santai 
 - `android/` — WebView memuat `app/` (disalin oleh tugas Gradle `copyWebApp`). Jambatan JS: `AndroidBridge` (Bridge.java), panggilan balik melalui `window.LekirNative.*`.
 - `hub/` — Electron. `src/server.js` (wss + API tempatan), `src/pc.js` + `src/ps/*.ps1` (kawalan Windows), `src/claude.js`, `src/whisper.js`, `ui/panel.*`, `mcp/lekir-mcp.js`.
 - Protokol: `docs/PROTOCOL.md`. Kemas kini dokumen ini bila menambah mesej.
+- Transkrip offline di phone: `android/app/src/main/cpp/` (lekir_whisper.c + whisper.cpp v1.9.5 diklon oleh CI, tidak dicommit), `WhisperEngine.java`, `MeetingStore.java`, `app/js/meeting.js`. OpenMP mesti kekal hidup (tanpanya ~45x lebih perlahan). Ujian JNI hos: `.github/workflows/whisper-jni.yml`.
 
 ## Peraturan
 - Jangan commit rahsia: keystore, `.env`, kunci API, `config.json` hub. Keystore dalam repo hanya versi disulitkan (`android/signing/lekir.jks.enc`).
