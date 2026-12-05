@@ -161,6 +161,25 @@ a { color: var(--eye); }
 #qrScan { position: fixed; inset: 0; background: #000; z-index: 26; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; }
 #qrScan.on { display: flex; }
 #qrVideo { width: min(80vw, 480px); max-height: 60vh; object-fit: cover; border-radius: 16px; }
+video.mirror { transform: scaleX(-1); }
+.cam-row { display: flex; align-items: center; justify-content: center; gap: 28px; }
+.cam-flip svg, #camCancel svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#camView { position: fixed; inset: 0; background: #000; z-index: 27; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; padding: 12px; }
+#camView.on { display: flex; }
+#camVideo { width: min(92vw, 720px); max-height: 66vh; object-fit: cover; border-radius: 16px; cursor: pointer; }
+#camHint { margin: 0; font-size: 15px; opacity: .85; text-align: center; }
+.cam-shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: var(--eye); cursor: pointer; padding: 0; }
+.cam-shutter:active { transform: scale(.92); }
+@media (orientation: landscape) and (max-height: 500px) {
+  #camView { flex-direction: row; }
+  #camView .cam-row { flex-direction: column; }
+  #camView { padding-top: 40px; }
+  #camVideo { max-height: calc(100vh - 56px); width: auto; max-width: 70vw; }
+  #camHint { position: absolute; top: 8px; left: 0; right: 0; }
+}
+#camPip { position: fixed; left: 12px; top: 56px; z-index: 12; width: 132px; border-radius: 14px; overflow: hidden; border: 1px solid var(--eye-line); background: #000; }
+#camPip video { width: 100%; display: block; aspect-ratio: 4 / 3; object-fit: cover; }
+#camPip .cam-flip { position: absolute; right: 6px; bottom: 6px; width: 36px; height: 36px; }
 #start { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12vh; z-index: 40; }
 .start-btn { font-size: 20px; padding: 16px 28px; border-radius: 30px; background: var(--eye); color: #001018; font-weight: 600; }
 .start-sub { margin-top: 12px; color: var(--muted); font-size: 14px; }

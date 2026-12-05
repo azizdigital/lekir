@@ -207,6 +207,16 @@
   $('alarmStop').addEventListener('click', () => U.stopAlarm(false));
   $('alarmSnooze').addEventListener('click', () => U.stopAlarm(true));
   $('qrCancel').addEventListener('click', () => $('qrScan').classList.remove('on'));
+  $('camShutter').addEventListener('click', () => L.emit('camShot', 'shot'));
+  $('camVideo').addEventListener('click', () => L.emit('camShot', 'shot'));
+  $('camCancel').addEventListener('click', () => L.emit('camShot', 'cancel'));
+  document.querySelectorAll('[data-flip]').forEach(b => b.addEventListener('click', async e => {
+    e.stopPropagation(); const f = await L.camera.flip();
+    U.toast(L.t(f === 'environment' ? 'Kamera belakang' : 'Kamera depan'), 1500);
+  }));
+  /* pratonton kecil semasa Mod Live guna kamera */
+  const pip = () => { const on = L.live && L.live.active && L.live.active() && L.live.cameraOn && L.live.cameraOn(); $('camPip').hidden = !on; const v = $('camPipVideo'); if (on && v.srcObject !== L.camera.stream()) { v.srcObject = L.camera.stream(); v.classList.toggle('mirror', L.camera.facing() === 'user'); v.play().catch(() => {}); } if (!on) v.srcObject = null; };
+  L.on('camFacing', pip); L.on('liveVideo', pip); L.on('liveCam', pip); L.on('live', pip);
   $('meetList').addEventListener('click', async e => {
     const it = e.target.closest('.meet-item'); if (!it) return;
     const id = it.dataset.mid, act = e.target.dataset && e.target.dataset.act;

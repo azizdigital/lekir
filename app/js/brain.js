@@ -135,6 +135,16 @@
       setTimeout(() => L.app.rebootMemory(), 60);
       return { text: '', emotion: 'surprised', silent: true };
     }
+    /* kamera depan/belakang: "guna kamera belakang", "use the back camera", "tukar kamera"; "tengok belakang, ini apa?" terus ke AI */
+    const CAM_BACK = /\b(?:(?:guna|pakai|tukar\s+ke|buka|on)\s+kamera\s+belakang|kamera\s+belakang|tengok\s+(?:guna\s+)?belakang|(?:use|switch\s+to|open)\s+(?:the\s+)?(?:back|rear)\s+camera|(?:back|rear)\s+camera)\b/;
+    const CAM_FRONT = /\b(?:(?:guna|pakai|tukar\s+ke|buka|on)\s+kamera\s+depan|kamera\s+depan|(?:use|switch\s+to|open)\s+(?:the\s+)?(?:front|selfie)\s+camera|(?:front|selfie)\s+camera)\b/;
+    const CAM_FLIP = /\b(?:tukar|pusing|terbalikkan)\s+kamera\b|\b(?:switch|flip)\s+(?:the\s+)?camera\b/;
+    if (CAM_BACK.test(t) || CAM_FRONT.test(t) || CAM_FLIP.test(t)) {
+      const f = CAM_BACK.test(t) ? 'environment' : CAM_FRONT.test(t) ? 'user' : (L.camera.preferred() === 'user' ? 'environment' : 'user');
+      L.camera.prefer(f);
+      if (/(ini apa|apa (ni|ini|tu|itu)|apakah ini|what(?:'s| is) (this|that)|tengok ni|baca (ni|ini|tulisan)|read this)/.test(t)) return null;   // terus ambil gambar melalui AI
+      return { text: f === 'environment' ? 'Okay, kamera belakang. Tanya "ini apa?" bila dah sedia.' : 'Okay, kamera depan.', emotion: 'happy' };
+    }
     if ((m = text.trim().match(/^(?:lekir[, ]+)?(?:tolong\s+)?(?:ingat|simpan)\s+(?:secara\s+)?rahsia[,:]?\s+(?:yang\s+|bahawa\s+)?(.{3,})$/i) || text.trim().match(/^(?:lekir[, ]+)?remember\s+(?:this\s+)?secretly[,:]?\s+(?:that\s+)?(.{3,})$/i))) {
       L.tasks.remember(m[1], true);
       return { text: /^remember/i.test(text.trim().replace(/^lekir[, ]+/i, '')) ? 'Saved secretly on this phone. It will never be sent to any AI.' : 'Disimpan secara rahsia dalam phone ini. Ia tak akan dihantar ke mana-mana AI.', emotion: 'wink' };
@@ -271,8 +281,9 @@
           results.push({ tool: a.tool, result: r });
         }
         if (needImage && !opts.image) {
-          const img = await L.camera.snapshot();
+          const img = await L.camera.snapshot({ hint: 'Tunjuk benda tu, kemudian tekan butang bulat' });
           if (img) { history.pop(); return B.ask(text, { image: img, skipLocal: true }); }
+          history.pop(); return { text: L.t('Okay, tak jadi ambil gambar.'), emotion: 'neutral' };
         }
         const needsFollow = results.some(r => ['list_reminders', 'search_web', 'ask_claude', 'modify_app'].includes(r.tool) || (r.result && r.result.ok === false));
         if (needsFollow) {

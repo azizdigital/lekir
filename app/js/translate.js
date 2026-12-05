@@ -47,7 +47,7 @@
       });
     },
     async camera(to) {
-      const img = await L.camera.snapshot(); if (!img) throw new Error('Kamera tidak tersedia');
+      const img = await L.camera.snapshot({ owner: 'translate', hint: 'Halakan kamera ke tulisan, kemudian tekan butang bulat' }); if (!img) throw new Error('Gambar tidak diambil');
       if (!L.online() || !L.S.geminiKey) throw new Error('Terjemah dari kamera perlukan internet');
       const res = await L.http(`https://generativelanguage.googleapis.com/v1beta/models/${L.S.geminiModel}:generateContent`, {
         method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': L.S.geminiKey }, timeout: 30000,

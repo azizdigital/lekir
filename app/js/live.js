@@ -16,7 +16,7 @@ class Cap extends AudioWorkletProcessor {
 registerProcessor('lekir-cap', Cap);`;
 
   let ws = null, ac = null, micStream = null, node = null, src = null, analyser = null, outGain = null;
-  let playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0;
+  let playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0, camOn = false;
   let userText = '', botText = '', state = 'closed';
 
   function setState(s, extra) { state = s; L.emit('live', s, extra); }
@@ -65,13 +65,14 @@ registerProcessor('lekir-cap', Cap);`;
     sendText(text) { if (ws && setupDone) ws.send(JSON.stringify({ realtimeInput: { text } })); },
     async sendFrame(force) {
       if (!ws || !setupDone) return false;
-      if (!L.camera.running()) { await L.camera.start('live'); await L.sleep(600); } else L.camera.start('live');
+      if (!camOn) { camOn = true; const ok = await L.camera.start('live'); L.emit('liveCam', true); if (!ok) { camOn = false; L.emit('liveCam', false); return false; } await L.sleep(600); }
       const b = L.camera.frameB64(640, 0.7); if (!b) return false;
       ws.send(JSON.stringify({ realtimeInput: { video: { data: b, mimeType: 'image/jpeg' } } }));
       if (force) L.sound.chirp('shutter');
       return true;
     },
     videoOn: () => !!videoTimer,
+    cameraOn: () => camOn,
     toggleVideo() {
       if (videoTimer) { clearInterval(videoTimer); videoTimer = 0; L.emit('liveVideo', false); return false; }
       LV.sendFrame(); videoTimer = setInterval(() => LV.sendFrame(), 1000); L.emit('liveVideo', true); return true;
@@ -185,7 +186,7 @@ registerProcessor('lekir-cap', Cap);`;
     L.face.talking = false; L.face.level = 0;
   }
   function cleanup() {
-    clearInterval(idleTimer); clearInterval(levelTimer); clearInterval(videoTimer); videoTimer = 0; L.camera.stop('live');
+    clearInterval(idleTimer); clearInterval(levelTimer); clearInterval(videoTimer); videoTimer = 0; if (camOn) { camOn = false; L.camera.stop('live'); L.emit('liveCam', false); }
     interruptPlayback();
     try { node && node.disconnect(); src && src.disconnect(); } catch (e) {}
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }

@@ -56,6 +56,14 @@
         if (ctx.mode === 'live') { const ok = await L.live.sendFrame(true); return ok ? { ok: true, note: 'A camera frame was sent to you; describe what you see.' } : { ok: false, error: 'camera unavailable' }; }
         return { ok: true, needImage: true };
       } },
+    { name: 'switch_camera', description: 'Switch which phone camera Lekir looks through when the owner asks (e.g. "use the back camera", "guna kamera depan"). back = rear camera to look at things/text, front = selfie camera facing the owner.',
+      parameters: obj({ camera: S('STRING', 'back|front') }, ['camera']),
+      run: async (a, ctx) => {
+        const f = /back|rear|belakang|environment/i.test(a.camera || '') ? 'environment' : 'user';
+        await L.camera.prefer(f);
+        if (ctx.mode === 'live') { const ok = await L.live.sendFrame(true); return { ok, camera: f === 'environment' ? 'back' : 'front', note: ok ? 'Now looking through this camera; a frame was sent.' : 'camera unavailable' }; }
+        return { ok: true, camera: f === 'environment' ? 'back' : 'front' };
+      } },
     { name: 'pc_control', description: 'Control the owner\'s Windows PC through Lekir Hub. command: lock, volume_up, volume_down, mute, mic_mute, mic_unmute, play_pause, next, prev, screenshot, open_app (arg = app name or path), open_url (arg = url), type_text (arg = text), shutdown, restart.',
       parameters: obj({ command: S('STRING', 'command'), arg: S('STRING', 'argument') }, ['command']),
       run: async a => {

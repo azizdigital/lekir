@@ -1,38 +1,88 @@
-/* Lekir · kamera: mata ikut muka, isyarat tangan, ambil gambar untuk "ini apa?", dan imbas QR. */
+/* Lekir · kamera depan & belakang: mata ikut muka, isyarat tangan, ambil gambar untuk "ini apa?", terjemah, imbas QR, Mod Live. */
 (function () {
   'use strict';
   const L = window.L;
   const video = L.$('cam');
   const canvas = document.createElement('canvas');
   let stream = null, vision = null, faceDet = null, gestDet = null, loop = 0, lastFaceW = 0, lastSeen = 0, tick = 0;
-  let gestLast = '', gestCount = 0, gestFiredAt = 0; const owners = new Set();
+  let gestLast = '', gestCount = 0, gestFiredAt = 0;
   const LOCAL = new URL('vendor/mediapipe', document.baseURI).href;   // import() dalam skrip klasik ikut URL skrip, jadi guna URL mutlak
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
   const MODEL_FACE = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
   const MODEL_GEST = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
 
+  /* Setiap pengguna kamera (owner) minta arah sendiri: 'user' (depan) atau 'environment' (belakang).
+     Yang terakhir minta menang; bila ia selesai, kamera kembali ke arah pengguna sebelumnya (biasanya depan). */
+  const owners = new Map();
+  let facing = 'user', opening = null, pref = null;
+  const AUTO = { snap: 'environment', translate: 'environment', qr: 'environment' };   // automatik ikut ciri
+  const want = () => { let f = 'user'; for (const v of owners.values()) f = v; return f; };
+  async function open(f) {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    const base = { width: { ideal: 640 }, height: { ideal: 480 } };
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: f === 'environment' ? { exact: 'environment' } : 'user' }, base), audio: false }); }
+    catch (e) {
+      if (e && e.name === 'NotAllowedError') throw e;
+      stream = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: { ideal: f } }, base), audio: false });
+    }
+    facing = f;
+    video.srcObject = stream; await video.play().catch(() => {});
+    document.querySelectorAll('video[data-cam]').forEach(v => { v.srcObject = stream; v.classList.toggle('mirror', f === 'user'); v.play().catch(() => {}); });
+    lastSeen = 0; L.emit('camFacing', f);
+  }
+  async function sync() {
+    while (opening) await opening.catch(() => {});
+    if (!owners.size) return;
+    const f = want(); if (stream && f === facing) return;
+    opening = open(f); try { await opening; } finally { opening = null; }
+  }
+
   const C = L.camera = {
     running: () => !!stream,
-    async start(owner = 'main') {
-      owners.add(owner);
-      if (stream || !navigator.mediaDevices) return !!stream;
+    stream: () => stream,
+    facing: () => facing,
+    preferred: () => pref || facing,
+    /* arahan suara "guna kamera belakang/depan": untuk gambar seterusnya, dan terus untuk Mod Live */
+    async prefer(f) {
+      pref = f;
+      if (owners.has('live')) { owners.delete('live'); owners.set('live', f); await sync().catch(() => {}); await L.sleep(400); }
+      L.emit('camFacing', f);
+    },
+    async start(owner = 'main', f) {
+      f = f || (owner === 'main' ? 'user' : owner === 'live' ? (pref || 'user') : (AUTO[owner] || 'user'));
+      owners.delete(owner); owners.set(owner, f);
+      if (!navigator.mediaDevices) return false;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-        video.srcObject = stream; await video.play().catch(() => {});
+        await sync();
         if (L.S.camera || L.S.gestures) loadDetectors();
-        clearInterval(loop); loop = setInterval(detect, 200);
-        return true;
+        if (!loop) loop = setInterval(detect, 200);
+        return !!stream;
       } catch (e) {
-        stream = null;
+        owners.delete(owner);
         if (e && e.name === 'NotAllowedError') L.emit('toast', 'Kamera tidak dibenarkan.');
+        if (!owners.size) C.stop(owner, true);
         return false;
       }
     },
     stop(owner = 'main', force) {
       owners.delete(owner);
-      if (!force && owners.size > 0) return;
-      owners.clear(); clearInterval(loop); loop = 0;
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      if (force || !owners.size) {
+        owners.clear(); clearInterval(loop); loop = 0;
+        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        if (owner === 'live') pref = null;
+        return;
+      }
+      if (owner === 'live') pref = null;
+      sync().catch(() => {});   // balik ke arah pengguna sebelumnya (depan untuk mata ikut muka)
+    },
+    /* butang tukar: tukar arah pengguna kamera yang sedang aktif */
+    async flip() {
+      if (!owners.size) return facing;
+      const keys = [...owners.keys()], top = keys[keys.length - 1], f = owners.get(top) === 'user' ? 'environment' : 'user';
+      owners.delete(top); owners.set(top, f);
+      if (top === 'live') pref = f;
+      await sync().catch(() => {});
+      return facing;
     },
     /* gambar JPEG base64 (tanpa prefix) untuk AI */
     frameB64(maxW = 768, quality = 0.75) {
@@ -42,23 +92,35 @@
       const g = canvas.getContext('2d'); g.drawImage(video, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL('image/jpeg', quality).split(',')[1];
     },
-    async snapshot() {
-      const had = !!stream; await C.start('snap');
-      await L.sleep(had ? 50 : 700);
-      L.sound.chirp('shutter');
-      const b = C.frameB64(); C.stop('snap');
-      return b;
+    /* pratonton + tekan untuk ambil gambar. owner: 'snap' (ini apa) atau 'translate' */
+    async snapshot(opts = {}) {
+      const owner = opts.owner || 'snap', f = opts.facing || pref || AUTO[owner] || 'environment'; pref = owners.has('live') ? pref : null;
+      const ok = await C.start(owner, f); if (!ok) return null;
+      const box = L.$('camView'), pv = L.$('camVideo');
+      L.$('camHint').textContent = L.t(opts.hint || 'Halakan kamera, kemudian tekan butang bulat');
+      pv.srcObject = stream; pv.classList.toggle('mirror', facing === 'user'); pv.play().catch(() => {});
+      box.classList.add('on');
+      try {
+        const how = await new Promise(res => {
+          const t = setTimeout(() => res('timeout'), opts.timeoutMs || 60000);
+          const done = r => { clearTimeout(t); L.off('camShot', done); res(r); };
+          L.on('camShot', done);
+        });
+        if (how !== 'shot') return null;
+        L.sound.chirp('shutter');
+        return C.frameB64();
+      } finally { box.classList.remove('on'); pv.srcObject = null; C.stop(owner); }
     },
-    /* imbas QR: tunjuk pratonton kamera, pulangkan teks */
+    /* imbas QR: tunjuk pratonton kamera (belakang), pulangkan teks */
     async scanQR(timeoutMs = 60000) {
       const ok = await C.start('qr'); if (!ok) return null;
       const box = L.$('qrScan'); box.classList.add('on');
-      const pv = L.$('qrVideo'); pv.srcObject = stream; pv.play().catch(() => {});
+      const pv = L.$('qrVideo'); pv.srcObject = stream; pv.classList.toggle('mirror', facing === 'user'); pv.play().catch(() => {});
       const t0 = Date.now();
       try {
         while (Date.now() - t0 < timeoutMs && box.classList.contains('on')) {
           await L.sleep(250);
-          if (video.readyState < 2) continue;
+          if (!stream || video.readyState < 2) continue;
           const vw = video.videoWidth, vh = video.videoHeight, s = Math.min(1, 640 / vw);
           canvas.width = Math.round(vw * s); canvas.height = Math.round(vh * s);
           const g = canvas.getContext('2d'); g.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -94,7 +156,7 @@
   }
 
   function detect() {
-    if (!stream || video.readyState < 2 || document.hidden || !vision || vision === 'loading') return;
+    if (!stream || facing !== 'user' || video.readyState < 2 || document.hidden || !vision || vision === 'loading') return;   // mata ikut muka & isyarat tangan: kamera depan sahaja
     const t = performance.now(); tick++;
     if (L.S.camera && faceDet && tick % 2 === 0) {
       let r; try { r = faceDet.detectForVideo(video, t); } catch (e) { return; }

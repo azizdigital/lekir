@@ -38,7 +38,10 @@
     'Mula rakam mesyuarat? Pastikan semua peserta tahu mesyuarat ini dirakam.': 'Start recording the meeting? Make sure everyone knows it is being recorded.', 'Dibatalkan': 'Cancelled',
     'Rakaman bermula; transkrip di PC.': 'Recording started; transcript on the PC.', 'Rakaman bermula; disimpan dalam phone sehingga PC bersambung.': 'Recording started; kept on the phone until the PC connects.',
     'Tiada kunci Gemini untuk terjemah online': 'No Gemini key for online translation', 'Terjemah offline perlukan APK Lekir': 'Offline translation needs the Lekir APK', 'APK sahaja': 'APK only',
-    'Kamera tidak tersedia': 'Camera unavailable', 'Terjemah dari kamera perlukan internet': 'Camera translation needs internet', 'Fail azan disimpan': 'Azan file saved', 'Dipadam': 'Deleted',
+    'Kamera tidak tersedia': 'Camera unavailable', 'Gambar tidak diambil': 'No photo taken', 'Kamera belakang': 'Back camera', 'Kamera depan': 'Front camera', 'Tukar kamera': 'Switch camera', 'Ambil gambar': 'Take photo', 'Kamera': 'Camera',
+    'Halakan kamera, kemudian tekan butang bulat': 'Aim the camera, then tap the round button', 'Tunjuk benda tu, kemudian tekan butang bulat': 'Show me the thing, then tap the round button',
+    'Halakan kamera ke tulisan, kemudian tekan butang bulat': 'Aim the camera at the text, then tap the round button', 'Okay, tak jadi ambil gambar.': 'Okay, no photo then.',
+    'Okay, kamera belakang. Tanya "ini apa?" bila dah sedia.': 'Okay, back camera. Ask "what is this?" when you\'re ready.', 'Okay, kamera depan.': 'Okay, front camera.', 'Terjemah dari kamera perlukan internet': 'Camera translation needs internet', 'Fail azan disimpan': 'Azan file saved', 'Dipadam': 'Deleted',
     'Memuat turun pakej bahasa…': 'Downloading language packs…', 'QR ini bukan QR Lekir Hub': 'This is not a Lekir Hub QR', 'Terima kasih!': 'Thank you!', 'Kebenaran ditolak. Boleh benarkan kemudian di setting app.': 'Permission denied. You can allow it later in the app settings.',
     'Putuskan pairing dengan PC?': 'Unpair from the PC?', 'Padam sejarah sembang?': 'Delete chat history?',
     /* --- deck --- */
