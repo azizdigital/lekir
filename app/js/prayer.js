@@ -19,8 +19,15 @@
     if (L.S.prayerZone) return L.S.prayerZone;
     await geocode();
     if (L.S.lat == null) return '';
-    const z = await getJSON(`https://api.waktusolat.app/zones/${L.S.lat}/${L.S.lon}`);
-    if (z && z.zone) { L.S.prayerZone = z.zone; L.save(); }
+    /* koordinat bandar kadang-kadang jatuh di laut (contoh Kemaman) dan pelayan balas ralat 500:
+       cuba titik berdekatan ke arah darat (barat) sebelum mengalah */
+    const lat = +L.S.lat, lon = +L.S.lon, tries = [[0, 0], [0, -0.03], [0, -0.06], [0.03, -0.05], [-0.03, -0.05], [0, -0.12], [0.06, -0.1], [-0.06, -0.1]];
+    for (const [dy, dx] of tries) {
+      try {
+        const z = await getJSON(`https://api.waktusolat.app/zones/${(lat + dy).toFixed(4)}/${(lon + dx).toFixed(4)}`);
+        if (z && z.zone) { L.S.prayerZone = z.zone; L.save(); L.diag && L.diag.mark('zon solat', `${z.zone} ${z.district || ''}`); break; }
+      } catch (e) { if (!/HTTP 5|HTTP 4/.test(e.message)) throw e; }   // tiada internet: berhenti, cuba lagi kemudian
+    }
     return L.S.prayerZone;
   }
   async function month(zone, y, m) {

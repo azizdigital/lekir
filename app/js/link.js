@@ -97,13 +97,13 @@
 
   window.LekirNative.onLink = (type, data) => {
     if (type === 'open') {
-      K.connected = true; retryN = 0; L.emit('link', true);
+      K.connected = true; retryN = 0; L.emit('link', true); L.diag && L.diag.mark('hub', 'bersambung');
       K.send({ t: 'hello', device: { id: L.S.deviceId, name: L.S.deviceName, look: L.S.look, platform: L.platform }, version: L.version });
       K.send({ t: 'memory', op: 'set', facts: L.tasks.facts() });
     } else if (type === 'message') {
       let msg; try { msg = JSON.parse(data); } catch (e) { return; } handle(msg);
     } else if (type === 'close' || type === 'error') {
-      const was = K.connected; K.connected = false; if (was) L.emit('link', false);
+      const was = K.connected; K.connected = false; if (was) { L.emit('link', false); L.diag && L.diag.mark('hub', 'terputus ' + (data || type)); }
       Object.keys(waiters).forEach(id => { waiters[id].reject(new Error('hub-offline')); delete waiters[id]; });
       if (type === 'error' && data === 'pin') L.emit('toast', 'Sijil PC tak sepadan. Pair semula dengan QR.');
       clearTimeout(retryTimer);

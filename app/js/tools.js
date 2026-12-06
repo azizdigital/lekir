@@ -138,8 +138,9 @@
     async run(name, args, ctx = { mode: 'classic' }) {
       const t = TOOLS.find(x => x.name === name);
       if (!t) return { ok: false, error: 'unknown tool' };
-      try { const r = await t.run(args || {}, ctx); L.emit('tool', name, args, r); return r || { ok: true }; }
-      catch (e) { return { ok: false, error: e.message || String(e) }; }
+      const t0 = Date.now(), D = (r) => { try { L.diag && L.diag.mark('alat', `${name} (${ctx.mode}) → ${r && r.ok === false ? 'GAGAL ' + String(r.error || '').slice(0, 80) : 'ok'} · ${((Date.now() - t0) / 1000).toFixed(1)} s`); } catch (e) {} };
+      try { const r = await t.run(args || {}, ctx); D(r); L.emit('tool', name, args, r); return r || { ok: true }; }
+      catch (e) { const r = { ok: false, error: e.message || String(e) }; D(r); return r; }
     },
     findApp, findAudio
   };
