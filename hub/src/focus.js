@@ -11,7 +11,9 @@ class Focus {
     const fg = st.fg || {};
     const hay = ` ${(fg.proc || '')} ${(fg.title || '')} `.toLowerCase();
     if (this.active && Date.now() - this.lastWarn > 120000) {
-      const hit = (this.getCfg().focus.distract || []).find(w => w && hay.includes(String(w).toLowerCase()));
+      /* perkataan pendek (contoh "x") mesti padan sebagai perkataan penuh; jika tidak "x" padan explorer, firefox, Excel… */
+      const words = new Set(hay.split(/[^a-z0-9]+/).filter(Boolean));
+      const hit = (this.getCfg().focus.distract || []).find(w => { const k = String(w || '').trim().toLowerCase(); return k && (k.length <= 3 ? words.has(k) : hay.includes(k)); });
       if (hit) { this.lastWarn = Date.now(); send({ t: 'focus', op: 'distracted', app: String(hit).trim(), title: (fg.title || '').slice(0, 80) }); }
     }
     /* menaip: input dalam 3 saat terakhir, berterusan */

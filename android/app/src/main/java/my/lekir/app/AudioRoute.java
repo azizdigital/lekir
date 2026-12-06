@@ -47,6 +47,12 @@ final class AudioRoute {
     private int fails = 0, drops = 0;
     private String state = "tiada";
     private MediaSession session;
+    private volatile boolean dead = false;
+    private int recentDrops = 0; private long dropWindow = 0;
+    private final AudioDeviceCallback devCb = new AudioDeviceCallback() {
+        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { if (!dead && hasSco(d)) { fails = 0; recentDrops = 0; h.postDelayed(AudioRoute.this::apply, 1200); } }
+        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { if (!dead && hasSco(d)) h.post(AudioRoute.this::apply); }
+    };
 
     AudioRoute(MainActivity act) {
         this.act = act;
@@ -55,10 +61,7 @@ final class AudioRoute {
         mode = p.getString("audioRoute", "auto");
         tapEnabled = p.getBoolean("earbudTap", true);
         instance = this;
-        am.registerAudioDeviceCallback(new AudioDeviceCallback() {
-            @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { if (hasSco(d)) { fails = 0; h.postDelayed(AudioRoute.this::apply, 1200); } }
-            @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { if (hasSco(d)) h.post(AudioRoute.this::apply); }
-        }, h);
+        am.registerAudioDeviceCallback(devCb, h);
         IntentFilter f = new IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED);
         if (Build.VERSION.SDK_INT >= 33) act.registerReceiver(scoRx, f, Context.RECEIVER_EXPORTED); else act.registerReceiver(scoRx, f);
         setupSession();
@@ -76,7 +79,7 @@ final class AudioRoute {
         act.getSharedPreferences("lekir", Context.MODE_PRIVATE).edit().putBoolean("earbudTap", on).apply();
         claimButtons();
     }
-    void setForeground(boolean on) { fg = on; fails = 0; apply(); claimButtons(); }
+    void setForeground(boolean on) { if (dead) return; fg = on; fails = 0; recentDrops = 0; apply(); claimButtons(); }
     /** dipanggil bila Mod Live / rakaman tamat: WebView mungkin tutup saluran Bluetooth sendiri, jadi buka semula */
     void refresh() { fails = 0; h.postDelayed(this::apply, 600); }
 
@@ -90,6 +93,8 @@ final class AudioRoute {
     }
 
     void shutdown() {
+        dead = true;
+        try { am.unregisterAudioDeviceCallback(devCb); } catch (Exception ignored) {}   // jika tidak, objek lama terus mengubah laluan audio selepas activity dibuka semula
         h.removeCallbacksAndMessages(null);
         want = false; stopSco();
         try { act.unregisterReceiver(scoRx); } catch (Exception ignored) {}
@@ -113,6 +118,7 @@ final class AudioRoute {
     private boolean inPhoneCall() { int m = am.getMode(); return m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_RINGTONE; }
 
     private void apply() {
+        if (dead) return;
         AudioDeviceInfo d = btDevice();
         boolean w = "auto".equals(mode) && fg && d != null && permOk();
         want = w;
@@ -172,7 +178,15 @@ final class AudioRoute {
                 boolean was = voiceToEarbud;
                 setVoice(false);
                 /* earbud/sistem tutup saluran: sambung semula segera (bukan tunggu 5 s), supaya mic tak bertukar-tukar */
-                if (want) { fails++; drops++; state = "terputus (" + drops + "x, mod " + am.getMode() + ")"; startAt = 0; h.postDelayed(() -> { AudioDeviceInfo d = btDevice(); if (want && d != null && !voiceToEarbud) startSco(d); }, 400); }
+                if (want && !dead) {
+                    fails++; drops++; startAt = 0;
+                    long now = System.currentTimeMillis(); if (now - dropWindow > 120000) { dropWindow = now; recentDrops = 0; }
+                    recentDrops++;
+                    state = "terputus (" + drops + "x, mod " + am.getMode() + ")";
+                    /* sambung semula segera, tetapi berhenti jika earbud putus terlalu kerap (6x dalam 2 minit) */
+                    if (recentDrops <= 6) h.postDelayed(() -> { AudioDeviceInfo d = btDevice(); if (want && !dead && d != null && !voiceToEarbud) startSco(d); }, 400);
+                    else state = "earbud tidak stabil: guna mic phone";
+                }
                 if (was || want) report("sco-off");
             } else if (s == AudioManager.SCO_AUDIO_STATE_ERROR) { fails++; state = "ralat Bluetooth"; report("sco-err"); }
         }
@@ -181,7 +195,7 @@ final class AudioRoute {
     /** semak setiap 5 s: WebView / panggilan / earbud boleh tutup saluran tanpa beritahu */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (want && fails < 6) {
+            if (want && !dead && fails < 6 && recentDrops <= 6) {
                 AudioDeviceInfo d = btDevice();
                 if (d != null) {
                     boolean modeLost = !inPhoneCall() && am.getMode() != AudioManager.MODE_IN_COMMUNICATION;
@@ -194,6 +208,7 @@ final class AudioRoute {
 
     private String lastReport = "";
     private void report(String why) {
+        if (dead) return;
         String s = status();
         if (s.equals(lastReport)) return;
         lastReport = s;

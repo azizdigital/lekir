@@ -44,10 +44,22 @@ jobs:
           git clone -q --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp /tmp/wcpp
           cmake -S /tmp/wcpp -B /tmp/wcpp/b -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build /tmp/wcpp/b -j4 --target whisper-cli > /dev/null
           curl -fsSL -o /tmp/base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
-          for f in /tmp/out/ms.wav /tmp/out/en_male.wav /tmp/out/en_female.wav /tmp/out/jni-ms.wav /tmp/out/jni-en_male.wav /tmp/out/jni-en_female.wav; do
-            L=en; case "$f" in *-ms.wav|*/ms.wav) L=ms;; esac
+          for f in /tmp/out/ms.wav /tmp/out/en_male.wav /tmp/out/en_female.wav; do
+            L=en; case "$f" in */ms.wav) L=ms;; esac
             echo "== $(basename "$f") ($L)"; /tmp/wcpp/b/bin/whisper-cli -m /tmp/base.bin -l $L -nt -np -f "${f%.wav}-16k.wav"
           done
+          # laluan Java Lekir (JNI): transkrip MESTI mengandungi perkataan kunci ayat asal, jika tidak suara rosak → gagal
+          bad=0
+          check() { f=$1; L=$2; need=$3; shift 3
+            out=$(/tmp/wcpp/b/bin/whisper-cli -m /tmp/base.bin -l $L -nt -np -f "${f%.wav}-16k.wav" | tr 'A-Z' 'a-z')
+            n=0; for w in "$@"; do case "$out" in *"$w"*) n=$((n+1));; esac; done
+            echo "== $(basename "$f") ($L): $n/$# perkataan kunci · $out"
+            [ "$n" -ge "$need" ] || { echo "::error::$(basename "$f"): suara tidak jelas ($n/$# perkataan kunci, perlu $need)"; bad=1; }
+          }
+          check /tmp/out/jni-ms.wav ms 3 aziz sekarang pukul kemaman harga minyak ringgit
+          check /tmp/out/jni-en_male.wav en 3 evening aziz online systems operational
+          check /tmp/out/jni-en_female.wav en 2 copy reminder fifteen afternoon
+          exit $bad
       - uses: actions/upload-artifact@v4
         with:
           name: contoh-suara

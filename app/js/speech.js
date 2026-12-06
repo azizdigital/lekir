@@ -89,7 +89,9 @@
       token++;
       if (L.native) { try { L.native.stopListening(); } catch (e) {} }
       if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
-      cur = null;
+      /* pemanggil yang menunggu janji (contoh Terjemah) mesti dilepaskan, jika tidak jedanya kekal dan Lekir pekak */
+      const c = cur; cur = null;
+      if (c && c.onCancel) { try { c.onCancel(); } catch (e) {} }
     }
   };
   function end(my, text) { const c = cur; if (!c || c.token !== my) return; cur = null; rec = null; c.onEnd && c.onEnd(text); }
@@ -120,7 +122,7 @@
   };
 
   /* ---------------- TTS ---------------- */
-  let speakResolve = null, speakId = 0, stopFlag = false;
+  let speakResolve = null, speakId = 0, stopFlag = false, webGen = 0;
   const VNAME = { ms: 'Bahasa Melayu', en_male: 'English (lelaki)', en_female: 'English (perempuan)' };
   window.LekirNative.onTts = (type, id) => {
     /* suara offline sedang dimuat di latar: tunjuk di bar status */
@@ -160,6 +162,9 @@
       const done = () => { TTS.speaking = false; L.face.talking = false; };
       if (L.native) {
         return new Promise(res => {
+          /* ucapan sebelumnya dipotong: lepaskan pemanggilnya dahulu (jika tidak, `await speak()` lama tergantung selama-lamanya) */
+          if (speakResolve) { const prev = speakResolve; speakResolve = null; prev(); }
+          TTS.speaking = true; L.face.talking = true;
           speakId++; const my = speakId;
           speakResolve = () => { done(); res(); };
           try { L.native.speak(my, text, lang, rate, pitch); } catch (e) { speakResolve = null; done(); res(); }
@@ -170,10 +175,11 @@
       if (!window.speechSynthesis) { done(); return Promise.resolve(); }
       return new Promise(resolve => {
         const synth = window.speechSynthesis; synth.cancel();
+        const gen = ++webGen;   // rantaian ucapan lama berhenti bila ucapan baharu bermula
         const list = chunks(text, 160), voice = pickVoice(lang); let i = 0, fin = false;
         const finish = () => { if (!fin) { fin = true; done(); resolve(); } };
         const next = () => {
-          if (i >= list.length || stopFlag) return finish();
+          if (i >= list.length || stopFlag || gen !== webGen) return finish();
           const u = new SpeechSynthesisUtterance(list[i++]);
           if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = lang;
           u.rate = rate; u.pitch = pitch;

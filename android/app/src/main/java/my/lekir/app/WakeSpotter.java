@@ -33,8 +33,11 @@ final class WakeSpotter {
     private final MainActivity act;
     private final Map<Float, KeywordSpotter> spotters = new HashMap<>();
     private final Map<String, float[]> clips = new HashMap<>();
-    private volatile boolean run = false;
+    private volatile java.util.concurrent.atomic.AtomicBoolean runFlag = new java.util.concurrent.atomic.AtomicBoolean(false);
     private Thread thread;
+    /* objek native hanya dilepaskan bila tiada benang menggunakannya (elak use-after-free) */
+    private final java.util.concurrent.atomic.AtomicInteger users = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile boolean dead = false;
     private Boolean avail;
 
     WakeSpotter(MainActivity act) { this.act = act; }
@@ -55,7 +58,6 @@ final class WakeSpotter {
     private synchronized KeywordSpotter spotter(float thr) {
         KeywordSpotter k = spotters.get(thr);
         if (k != null) return k;
-        if (spotters.size() >= 3) { for (KeywordSpotter old : spotters.values()) old.release(); spotters.clear(); }
         KeywordSpotterConfig c = new KeywordSpotterConfig();
         c.modelConfig.transducer.encoder = DIR + "encoder.onnx";
         c.modelConfig.transducer.decoder = DIR + "decoder.onnx";
@@ -83,7 +85,10 @@ final class WakeSpotter {
     /* ---------------- dengar berterusan ---------------- */
     void start(final int token, final String extra, final float thr) {
         stop();
-        run = true;
+        if (dead) return;
+        final java.util.concurrent.atomic.AtomicBoolean run = new java.util.concurrent.atomic.AtomicBoolean(true);   // bendera sendiri bagi setiap benang
+        runFlag = run;
+        users.incrementAndGet();
         thread = new Thread(() -> {
             AudioRecord rec = null; OnlineStream s = null; String err = null; boolean hit = false;
             try {
@@ -93,23 +98,24 @@ final class WakeSpotter {
                 if (rec == null) { err = "mic-busy"; return; }
                 rec.startRecording();
                 short[] buf = new short[RATE / 10]; float[] f = new float[buf.length]; int bad = 0;
-                while (run) {
+                while (run.get()) {
                     int n = rec.read(buf, 0, buf.length);
                     if (n <= 0) { if (++bad > 30) { err = "mic-read"; break; } continue; }
                     bad = 0;
                     if (f.length != n) f = new float[n];
                     for (int i = 0; i < n; i++) f[i] = buf[i] / 32768f;
                     s.acceptWaveform(f, RATE);
-                    while (run && ks.isReady(s)) {
+                    while (run.get() && ks.isReady(s)) {
                         ks.decode(s);
                         KeywordSpotterResult r = ks.getResult(s);
-                        if (r != null && r.keyword != null && !r.keyword.isEmpty()) { ks.reset(s); hit = true; run = false; break; }
+                        if (r != null && r.keyword != null && !r.keyword.isEmpty()) { ks.reset(s); hit = true; run.set(false); break; }
                     }
                 }
             } catch (Throwable e) { err = "kws: " + e.getMessage(); }
             finally {
                 if (rec != null) { try { rec.stop(); } catch (Exception ignored) {} rec.release(); }   // lepaskan mic SEBELUM beritahu JS
                 if (s != null) s.release();
+                done();
                 if (hit) { act.callJs("onSpeech", "final", "Lekir", token); act.callJs("onSpeech", "end", "", token); }
                 else if (err != null) { act.callJs("onSpeech", "error", err, token); act.callJs("onSpeech", "end", "", token); }
             }
@@ -120,12 +126,15 @@ final class WakeSpotter {
 
     /** hentikan dan tunggu mic dilepaskan (maks 600 ms) */
     void stop() {
-        run = false;
+        runFlag.set(false);
         Thread t = thread; thread = null;
         if (t != null && t != Thread.currentThread()) { try { t.join(600); } catch (InterruptedException ignored) {} }
     }
 
-    boolean listening() { return run; }
+    boolean listening() { return runFlag.get(); }
+
+    private void done() { if (users.decrementAndGet() == 0 && dead) releaseAll(); }
+    private synchronized void releaseAll() { for (KeywordSpotter k : spotters.values()) k.release(); spotters.clear(); }
 
     /* ---------------- penentukuran ---------------- */
     void record(final String id, final double seconds) {
@@ -150,6 +159,8 @@ final class WakeSpotter {
     }
 
     void scan(final String id, final String keywords, final float thr) {
+        if (dead) return;
+        users.incrementAndGet();
         new Thread(() -> {
             float[] a; synchronized (clips) { a = clips.get(id); }
             JSONObject o = new JSONObject();
@@ -170,13 +181,15 @@ final class WakeSpotter {
                     o.put("hits", new JSONArray(hits));
                 }
             } catch (Throwable e) { try { o.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {} }
+            done();
             act.callJs("onKws", "scan", id, o.toString());
         }, "lekir-kws-scan").start();
     }
 
     void shutdown() {
+        dead = true;
         stop();
-        synchronized (this) { for (KeywordSpotter k : spotters.values()) k.release(); spotters.clear(); }
+        if (users.get() == 0) releaseAll();   // jika masih digunakan, benang terakhir yang melepaskan
         synchronized (clips) { clips.clear(); }
     }
 }

@@ -98,8 +98,10 @@
   L.online = () => navigator.onLine !== false;
 
   /* ---------- usage meter ---------- */
+  /* tarikh TEMPATAN (YYYY-MM-DD). toISOString() ialah UTC: di Malaysia hari "bertukar" pukul 8 pagi */
+  L.localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   L.usage = (kind, n = 1) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = L.localDay();
     let u = L.store.get('usage', null);
     if (!u || u.date !== today) u = { date: today, live: 0, gemini: 0, groq: 0, claude: 0, search: 0 };
     u[kind] = (u[kind] || 0) + n;
@@ -107,7 +109,7 @@
     L.emit('usage', u);
   };
   L.usageToday = () => {
-    const u = L.store.get('usage', null), today = new Date().toISOString().slice(0, 10);
+    const u = L.store.get('usage', null), today = L.localDay();
     return (u && u.date === today) ? u : { date: today, live: 0, gemini: 0, groq: 0, claude: 0, search: 0 };
   };
 

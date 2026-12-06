@@ -197,8 +197,10 @@
       m.status = 'uploading'; m.progress = 0; put(m);
       const n = Math.ceil(total / UP_CHUNK); let next = 0, acked = -1, done = false;
       const off = () => { L.off('hub:recAck', onAck); L.off('hub:recSaved', onSaved); L.off('link', onLink); clearTimeout(timer); };
-      let timer = 0;
-      const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if (!done) { off(); reject(new Error('timeout')); } }, 120000); };
+      let timer = 0, stopSent = false;
+      /* selepas semua audio diterima, Hub mungkin transkrip keseluruhan (lama): tunggu sehingga 30 minit */
+      const waitSaved = () => { clearTimeout(timer); timer = setTimeout(() => { if (!done) { off(); reject(new Error('timeout')); } }, 30 * 60000); };
+      const arm = () => { if (stopSent) return; clearTimeout(timer); timer = setTimeout(() => { if (!done) { off(); reject(new Error('timeout')); } }, 120000); };
       const sendMore = () => {
         while (next < n && next - acked <= UP_WINDOW) {
           const o = next * UP_CHUNK, len = Math.min(UP_CHUNK, total - o);
@@ -207,7 +209,7 @@
           if (!L.link.send({ t: 'rec', op: 'chunk', id: m.id, seq: next, data })) { off(); return reject(new Error('link')); }
           next++;
         }
-        if (acked >= n - 1) L.link.send({ t: 'rec', op: 'stop', id: m.id, segments: (m.segments || []).length ? m.segments : null, seconds: m.seconds || Math.round(total / 2 / RATE), title: m.title, startedAt: m.startedAt });
+        if (acked >= n - 1 && !stopSent) stopSent = true, waitSaved(), L.link.send({ t: 'rec', op: 'stop', id: m.id, segments: (m.segments || []).length ? m.segments : null, seconds: m.seconds || Math.round(total / 2 / RATE), title: m.title, startedAt: m.startedAt });
       };
       const onAck = (msg) => {
         if (msg.id !== m.id) return;
@@ -242,14 +244,24 @@
   });
   L.on('hub:recSaved', (msg) => {           // mod Hub biasa (bukan muat naik): Hub dah simpan
     const m = get(msg.id); if (!m || m.status !== 'hub') return;
+    /* jangan padam audio phone jika Hub terlepas sebahagian (jurang / lebih pendek): hantar rakaman penuh */
+    const short = msg.seconds != null && m.seconds && msg.seconds < m.seconds - 2;
+    if (msg.complete === false || short) { m.status = 'ready'; m.hubOk = false; put(m); L.diag && L.diag.mark('mesyuarat: Hub tak lengkap, hantar semula', `${msg.seconds} / ${m.seconds} s`); setTimeout(() => M.uploadPending(), 1500); return; }
     m.status = 'saved'; m.pcFile = msg.file || ''; m.minutes = !!msg.minutes; put(m);
     if (hasFile() && m.native) N().meetDelete(m.id);
   });
-  L.on('link', (on) => { if (on) setTimeout(() => M.uploadPending(), 2500); });
+  L.on('link', (on) => {
+    /* sambungan Hub terputus semasa merakam: potongan yang dihantar mungkin hilang, jadi rakaman penuh akan dihantar semula nanti */
+    if (!on && cur && cur.mode === 'hub' && cur.hubOk) { cur.hubOk = false; liveOffset = (cur.bytes || 0) / 2 / RATE; L.diag && L.diag.mark('mesyuarat: Hub terputus, transkrip diteruskan dalam phone'); }
+    if (on) setTimeout(() => M.uploadPending(), 2500);
+  });
 
   /* rakaman lama dari versi sebelum ini (IndexedDB) */
   const legacy = L.store.get('meetingsPending', []);
   if (legacy.length) { legacy.forEach(p => put({ id: p.id, title: p.title || 'Mesyuarat', startedAt: p.at, status: 'ready', segments: [], native: false })); L.store.set('meetingsPending', []); }
   /* mesyuarat yang terhenti di tengah (app ditutup) */
   load().filter(m => m.status === 'recording' || m.status === 'refining' || m.status === 'uploading').forEach(m => { m.status = 'ready'; m.progress = null; put(m); });
+  /* mod Hub tanpa pengesahan (Hub ditutup/ranap selepas mesyuarat): hantar semula rakaman penuh */
+  load().filter(m => m.status === 'hub' && Date.now() - (m.endedAt || 0) > 10 * 60000).forEach(m => { m.status = 'ready'; m.hubOk = false; put(m); });
+  setInterval(() => { load().filter(m => m.status === 'hub' && Date.now() - (m.endedAt || 0) > 30 * 60000).forEach(m => { m.status = 'ready'; m.hubOk = false; put(m); M.uploadPending(); }); }, 5 * 60000);
 })();

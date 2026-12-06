@@ -127,7 +127,14 @@ class Whisper extends EventEmitter {
   /* ---------- sesi rakaman dari phone ---------- */
   /* upload = rakaman penuh dari phone (selepas mesyuarat, mungkin sudah ada transkrip dari phone) */
   start({ id, title, device, upload, startedAt, clientKey }) {
-    if (this.sessions.has(id)) { if (!upload) return this.sessions.get(id); this.abort({ id }); }
+    if (this.sessions.has(id)) {
+      const old = this.sessions.get(id);
+      /* rakaman yang sama sedang disiapkan (transkrip penuh boleh ambil masa lama): jangan buang atau tindih.
+         Phone yang menghantar semula diakui sahaja; recSaved dihantar bila kerja lama siap. */
+      if (old.finishing) { old.clientKey = clientKey || old.clientKey; old.ghost = true; return old; }
+      if (!upload) return old;
+      this.abort({ id });
+    }
     const when = startedAt ? new Date(+startedAt) : new Date();
     const name = `${util.stamp(isNaN(when) ? new Date() : when)} ${util.safeName(title || 'Mesyuarat')}`;
     const dir = paths.ensure(paths.docs('Mesyuarat'));
@@ -141,9 +148,12 @@ class Whisper extends EventEmitter {
   }
   /* pulangkan seq yang diterima (untuk pengakuan muat naik), atau null */
   chunk({ id, seq, data }) {
-    const s = this.sessions.get(id); if (!s || s.stopped) return null;
+    const s = this.sessions.get(id); if (!s) return null;
+    if (s.finishing) return typeof seq === 'number' ? seq : null;   // sedang disiapkan: akui, abaikan data
+    if (s.stopped) return null;
     if (typeof seq === 'number' && seq <= s.lastSeq) return seq; // ulangan: akui sahaja
     if (s.upload && typeof seq === 'number' && seq !== s.lastSeq + 1) return null; // tertinggal: phone akan hantar semula
+    if (!s.upload && typeof seq === 'number' && seq !== s.lastSeq + 1) { s.gap = true; this.log(`Rakaman ${s.title}: ${seq - s.lastSeq - 1} potongan audio tidak sampai; phone akan hantar rakaman penuh`); }
     s.lastSeq = typeof seq === 'number' ? seq : s.lastSeq + 1;
     const b = Buffer.from(data || '', 'base64');
     if (!b.length) return s.lastSeq;
@@ -154,6 +164,7 @@ class Whisper extends EventEmitter {
   }
   abort({ id }) {
     const s = this.sessions.get(id); if (!s) return false;
+    if (s.finishing) return false;   // jangan buang rakaman yang sedang disimpan
     s.stopped = true; this.sessions.delete(id);
     fs.unlink(s.pcmFile, () => {});
     this.log(`Rakaman separuh dibuang: ${s.title}`);
@@ -183,7 +194,8 @@ class Whisper extends EventEmitter {
     if (!this.ready()) return;
     const wav = path.join(paths.file('rakaman'), `${s.id}-${Math.round(offset)}.wav`);
     fs.writeFileSync(wav, Buffer.concat([wavHeader(pcm.length), pcm]));
-    this.queue = this.queue.then(async () => {
+    /* satu kegagalan tidak boleh "meracun" barisan: this.queue sentiasa janji yang berjaya */
+    this.queue = this.queue.catch(() => {}).then(async () => {
       try {
         const segs = await this.transcribeWav(wav, offset);
         s.segments.push(...segs);
@@ -194,17 +206,16 @@ class Whisper extends EventEmitter {
   }
   async stop({ id, segments }) {
     const s = this.sessions.get(id); if (!s || s.stopped) return null;
-    s.stopped = true;
+    s.stopped = true; s.finishing = true;
     if (s.upload) {
       if (Array.isArray(segments) && segments.length) {
         s.segments = segments.filter(x => x && x.text).map(x => ({ start: +x.start || 0, end: +x.end || +x.start || 0, time: x.time || util.hms(+x.start || 0), text: String(x.text).slice(0, 2000) }));
         s.fromPhone = true;
       } else s.transcribeAll = this.ready();
     } else this.cut(s, true);
-    await this.queue;
-    const out = await this.finish(s);
-    this.sessions.delete(id);
-    return out;
+    await this.queue.catch(() => {});
+    try { return await this.finish(s); }
+    finally { if (this.sessions.get(id) === s) this.sessions.delete(id); }
   }
   /* nama fail unik; mesyuarat yang sama (id sama, dihantar semula) guna nama asalnya */
   fileBase(s) {
@@ -226,14 +237,16 @@ class Whisper extends EventEmitter {
     fs.writeFileSync(base + '.wav', Buffer.concat([wavHeader(pcm.length), pcm]));
     fs.unlink(s.pcmFile, () => {});
     if (s.transcribeAll) {
-      try { s.segments = await (this.queue = this.queue.then(() => this.transcribeWav(base + '.wav', 0))); s.hubTranscribed = true; }
+      const job = this.queue.catch(() => {}).then(() => this.transcribeWav(base + '.wav', 0));
+      this.queue = job.catch(() => {});
+      try { s.segments = await job; s.hubTranscribed = true; }
       catch (e) { this.log('Whisper: ' + e.message); }
     }
     if (s.segments.length) this.writeText(base, s.title, s.segments);
     this.log(`Rakam tamat: ${s.title} · ${util.hms(pcm.length / 2 / RATE)} · ${s.segments.length} segmen${s.fromPhone ? ' (transkrip dari phone)' : ''}`);
     const out = {
       id: s.id, title: s.title, file: s.segments.length ? base + '.txt' : base + '.wav', wav: base + '.wav', segments: s.segments.length, seconds: pcm.length / 2 / RATE,
-      upload: s.upload, clientKey: s.clientKey, list: s.hubTranscribed ? s.segments.map(x => ({ start: x.start, end: x.end, time: x.time, text: x.text })) : null
+      upload: s.upload, clientKey: s.clientKey, complete: !s.gap, list: s.hubTranscribed ? s.segments.map(x => ({ start: x.start, end: x.end, time: x.time, text: x.text })) : null
     };
     this.emit('done', out);
     return out;

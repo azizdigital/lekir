@@ -33,7 +33,7 @@ const DEFAULTS = () => ({
   obsUrl: 'ws://127.0.0.1:4455',
   whisper: { model: 'small', lang: 'auto', threads: 0, binUrl: '', binPath: '', prompt: 'Mesyuarat dalam Bahasa Melayu dan English.', autoSummary: false, summariseUploads: true },
   claude: { enabled: true, model: '', chatTools: 'WebSearch,WebFetch', reposDir: '', skills: true },
-  focus: { distract: ['youtube', 'facebook', 'tiktok', 'instagram', 'netflix', 'twitter', ' x ', 'reddit', 'steam', 'shopee', 'lazada', 'twitch'] },
+  focus: { distract: ['youtube', 'facebook', 'tiktok', 'instagram', 'netflix', 'twitter', 'x', 'reddit', 'steam', 'shopee', 'lazada', 'twitch'] },
   uiLang: 'ms',             // bahasa panel: ms | en
   dictationHotkey: 'CommandOrControl+Alt+L',
   faceHotkey: 'CommandOrControl+Alt+K',

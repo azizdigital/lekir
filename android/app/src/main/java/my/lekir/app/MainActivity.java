@@ -91,6 +91,8 @@ public class MainActivity extends Activity {
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
                 android.util.Log.w("Lekir", "WebView renderer mati, crash=" + (detail != null && detail.didCrash()));
                 getSharedPreferences("lekir", MODE_PRIVATE).edit().putString("lastCrash", (detail != null && detail.didCrash() ? "ranap" : "dibunuh sistem (memori)") + " @ " + new java.util.Date()).apply();
+                /* WebView yang renderernya mati TIDAK boleh digunakan lagi (boleh ranapkan app): buang dahulu, baru buka semula */
+                if (web == view) { android.view.ViewGroup p = (android.view.ViewGroup) web.getParent(); if (p != null) p.removeView(web); web.destroy(); web = null; }
                 recreate();
                 return true;
             }
@@ -105,8 +107,16 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    if (hasPerm(Manifest.permission.RECORD_AUDIO) && hasPerm(Manifest.permission.CAMERA)) request.grant(request.getResources());
-                    else { pendingWebPermission = request; askPermissions(); }
+                    /* hanya kebenaran yang DIMINTA (mic sahaja untuk Mod Live; dulu kamera pun diwajibkan) */
+                    List<String> need = new ArrayList<>();
+                    for (String r : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && !hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && !hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
+                    }
+                    if (need.isEmpty()) { request.grant(request.getResources()); return; }
+                    if (pendingWebPermission != null) pendingWebPermission.deny();   // jangan biar permintaan lama tergantung
+                    pendingWebPermission = request;
+                    requestPermissions(need.toArray(new String[0]), REQ_PERMS);
                 });
             }
             @Override
@@ -206,7 +216,7 @@ public class MainActivity extends Activity {
         }
         sb.append(");");
         final String js = sb.toString();
-        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+        runOnUiThread(() -> { if (web != null && !isDestroyed()) web.evaluateJavascript(js, null); });
     }
 
     /* ---------- skrin ---------- */
@@ -235,22 +245,24 @@ public class MainActivity extends Activity {
     protected void onStop() { if (route != null) route.setForeground(false); super.onStop(); }
 
     @Override
-    protected void onResume() { super.onResume(); inForeground = true; current = this; web.onResume(); callJs("onResume"); }
+    protected void onResume() { super.onResume(); inForeground = true; current = this; if (web != null) web.onResume(); callJs("onResume"); }
 
     @Override
-    protected void onPause() { inForeground = false; callJs("onPause"); super.onPause(); }
+    protected void onPause() { inForeground = false; callJs("onPause"); if (web != null) web.onPause(); super.onPause(); }
 
     @Override
     protected void onDestroy() {
         if (bridge != null) bridge.shutdown();
         if (route != null) { route.shutdown(); route = null; }
         if (current == this) current = null;
+        if (web != null) { try { web.removeJavascriptInterface("AndroidBridge"); web.destroy(); } catch (Exception ignored) {} web = null; }
         super.onDestroy();
     }
 
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
+        if (web == null) { moveTaskToBack(true); return; }
         web.evaluateJavascript("(window.LekirNative&&LekirNative.onBack)?LekirNative.onBack():false", v -> {
             if (!"true".equals(v)) moveTaskToBack(true);
         });

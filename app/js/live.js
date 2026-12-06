@@ -27,6 +27,8 @@ registerProcessor('lekir-cap', Cap);`;
   /* untuk ujian mic dalam Settings dan laluan ScriptProcessor: penapis yang sama */
   L.Down16k = new Function(DOWN + '; return Down;')();
 
+  /* sess: nombor sesi; pengendali soket/alat sesi lama diabaikan supaya tidak mengganggu sesi baharu */
+  let sess = 0, workletCtx = null;
   let ws = null, ac = null, micStream = null, node = null, src = null, analyser = null, outGain = null;
   let playEnd = 0, playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0, camOn = false, netTimer = 0;
   let userText = '', botText = '', state = 'closed';
@@ -51,7 +53,9 @@ registerProcessor('lekir-cap', Cap);`;
   /* mic senyap: semasa Lekir bercakap, dan semasa alat panjang (Claude) sedang bekerja supaya Gemini tak menyampuk/membatalkan */
   let toolRunning = 0, toolCancelled = false;
   /* earbud aktif: suara Lekir di telinga, mic tak dengar dia, jadi boleh potong cakap seperti biasa */
-  const gated = () => toolRunning > 0 || (!L.S.liveBargeIn && !(L.earbud && L.earbud.active) && (sources.length > 0 || Date.now() - playEnd < 350));
+  /* dialog pengesahan terbuka (emel, tutup PC): mic mesti hidup supaya "ya/tak" pemilik sampai */
+  const confirming = () => !!(L.ui && L.ui.confirmOpen && L.ui.confirmOpen());
+  const gated = () => (toolRunning > 0 && !confirming()) || (!L.S.liveBargeIn && !(L.earbud && L.earbud.active) && (sources.length > 0 || Date.now() - playEnd < 350));
   function onUserLevel(rms) {
     const now = Date.now();
     if (gated()) { talking = false; quietSince = 0; return; }
@@ -86,6 +90,7 @@ registerProcessor('lekir-cap', Cap);`;
     async start(opts = {}) {
       if (LV.active()) return;
       if (!L.S.geminiKey) { L.emit('liveError', 'nokey'); return; }
+      const my = ++sess;
       setState('connecting'); userText = ''; botText = ''; setupDone = false;
       connT0 = Date.now(); sentBytes = 0; greeted = false; D('live: menyambung', L.S.liveModel); B().set('live', 'Menyambung ke Gemini…');
       /* hentikan suara mod biasa & jeda pemuatan model suara offline: CPU untuk audio Live */
@@ -95,6 +100,7 @@ registerProcessor('lekir-cap', Cap);`;
       try { ws = new WebSocket(url); } catch (e) { fail('connect'); return; }
       const recent = L.brain.history().filter(m => L.brain.latinish(m.content)).slice(-8).map(m => `${m.role === 'user' ? 'Owner' : 'You'}: ${m.content.replace(/^\[\w+\]\s*/, '')}`).join('\n');
       ws.onopen = () => {
+        if (my !== sess) return;
         D('live: soket terbuka', ((Date.now() - connT0) / 1000).toFixed(1) + ' s');
         const setup = {
           model: 'models/' + L.S.liveModel,
@@ -108,14 +114,17 @@ registerProcessor('lekir-cap', Cap);`;
         ws.send(JSON.stringify({ setup }));
       };
       ws.onmessage = async (ev) => {
+        if (my !== sess) return;
         let data = ev.data;
         if (data instanceof Blob) data = await data.text();
         let msg; try { msg = JSON.parse(data); } catch (e) { return; }
+        if (my !== sess) return;
         onMessage(msg, opts);
       };
       ws.onerror = () => {};
       ws.onclose = (ev) => {
         L.diag && L.diag.mark('live: ditutup', `kod ${ev.code} ${(ev.reason || '').slice(0, 120)}`);
+        if (my !== sess) return;   // dihentikan dengan sengaja (stop) atau sesi lama: bukan ralat
         const reason = (ev.reason || '').toLowerCase();
         const wasSetup = setupDone;
         cleanup();
@@ -126,7 +135,7 @@ registerProcessor('lekir-cap', Cap);`;
         setState('closed');
       };
     },
-    stop() { if (ws) { try { ws.close(1000, 'bye'); } catch (e) {} } cleanup(); setState('closed'); },
+    stop() { sess++; if (ws) { try { ws.close(1000, 'bye'); } catch (e) {} } cleanup(); setState('closed'); },
     sendText(text) { if (ws && setupDone) ws.send(JSON.stringify({ realtimeInput: { text } })); },
     async sendFrame(force) {
       if (!ws || !setupDone) return false;
@@ -180,6 +189,7 @@ registerProcessor('lekir-cap', Cap);`;
     L.emit('live', 'thinking'); const t0 = Date.now();
     const claude = calls.some(c => c.name === 'ask_claude');
     B().set('liveTool', claude ? 'Claude sedang bekerja…' : 'Menjalankan ' + calls.map(c => c.name).join(', ') + '…'); D('live: alat', calls.map(c => c.name).join(','));
+    const my = sess, sock = ws;
     toolRunning++; toolCancelled = false;
     const responses = [];
     try {
@@ -187,8 +197,8 @@ registerProcessor('lekir-cap', Cap);`;
         const r = await L.tools.run(c.name, c.args || {}, { mode: 'live' });
         responses.push({ id: c.id, name: c.name, response: r && r.ok === false ? { error: r.error || 'failed' } : { result: r } });
       }
-    } finally { toolRunning = Math.max(0, toolRunning - 1); }
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+    } finally { if (my === sess) toolRunning = Math.max(0, toolRunning - 1); }
+    if (my === sess && sock && sock === ws && ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
     else if (claude) {   // sesi Live dah tutup: jangan hilang jawapan Claude, baca dengan suara biasa
       const a = responses.find(x => x.name === 'ask_claude'), t = a && a.response && a.response.result && a.response.result.answer;
       if (t) { L.ui.bubble && L.ui.bubble('', t); L.tts.speak(t); }
@@ -206,9 +216,13 @@ registerProcessor('lekir-cap', Cap);`;
   }
 
   async function startMic() {
+    const my = sess;
+    let st;
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-    } catch (e) { L.emit('liveError', 'mic'); LV.stop(); return; }
+      st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    } catch (e) { if (my === sess) { L.emit('liveError', 'mic'); LV.stop(); } return; }
+    if (my !== sess || !ws) { st.getTracks().forEach(t => t.stop()); return; }   // sesi dihentikan semasa menunggu mic
+    micStream = st;
     src = ac.createMediaStreamSource(micStream);
     const onPcm = (buf) => {
       if (!ws || ws.readyState !== 1) return;
@@ -217,8 +231,9 @@ registerProcessor('lekir-cap', Cap);`;
       ws.send(JSON.stringify({ realtimeInput: { audio: { data: L.b64FromBytes(new Uint8Array(buf)), mimeType: 'audio/pcm;rate=16000' } } })); sentBytes += buf.byteLength;
     };
     try {
-      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
-      await ac.audioWorklet.addModule(url);
+      /* modul worklet hanya boleh didaftar SEKALI bagi setiap AudioContext (kali kedua melontar ralat) */
+      if (workletCtx !== ac) { const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })); try { await ac.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); } workletCtx = ac; }
+      if (my !== sess) return;
       node = new AudioWorkletNode(ac, 'lekir-cap');
       node.port.onmessage = (e) => { onPcm(e.data.pcm); onUserLevel(e.data.rms); if (e.data.rms > 0.04) lastActive = Date.now(); };
       src.connect(node); D('live: mic sedia', ((Date.now() - connT0) / 1000).toFixed(1) + ' s selepas mula');
@@ -275,12 +290,14 @@ registerProcessor('lekir-cap', Cap);`;
     L.face.talking = false; L.face.level = 0;
   }
   function cleanup() {
+    toolRunning = 0;
     clearInterval(netTimer); clearTimeout(waitTimer); ['live', 'liveWait', 'liveHear', 'liveTool', 'liveNet'].forEach(k => B().clear(k)); talking = false; userStop = 0;
     if (connT0) { D('live: tamat', `${Math.round(sentBytes / 1024)} KB audio dihantar`); connT0 = 0; }
     try { if (L.native && L.native.voiceBusy) L.native.voiceBusy(false); } catch (e) {}
     clearInterval(idleTimer); clearInterval(levelTimer); clearInterval(videoTimer); videoTimer = 0; if (camOn) { camOn = false; L.camera.stop('live'); L.emit('liveCam', false); }
     interruptPlayback();
-    try { node && node.disconnect(); src && src.disconnect(); } catch (e) {}
+    try { node && node.disconnect(); src && src.disconnect(); analyser && analyser.disconnect(); outGain && outGain.disconnect(); } catch (e) {}
+    analyser = outGain = null;
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     node = src = null;
     if (startedAt) { L.usage('live', Math.max(1, Math.round((Date.now() - startedAt) / 60000))); startedAt = 0; }

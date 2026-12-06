@@ -6,12 +6,17 @@
 <style>html,body{margin:0;height:100%;background:#02070A;overflow:hidden}</style>
 </head>
 <body>
-<script src="../../app/js/splash.js"></script>
 <script>
-  /* data dari main.js melalui hash: { version, lines, hello } */
+  /* data dari main.js melalui hash: { version, lines, hello, appBase }.
+     appBase = folder app Lekir (dalam pakej: resources/lekir-app; dari kod: ../../app) */
   let d = {};
   try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
-  window.LekirSplash.play({ version: d.version, lines: d.lines || [], hello: d.hello || 'HUB ONLINE', logo: '../../app/icons/logo.png', color: '#8CFF1A', ms: 5000 }).then(() => window.close());
+  const base = d.appBase || '../../app';
+  const s = document.createElement('script');
+  s.src = base + '/js/splash.js';
+  s.onload = () => window.LekirSplash.play({ version: d.version, lines: d.lines || [], hello: d.hello || 'HUB ONLINE', logo: base + '/icons/logo.png', color: '#8CFF1A', ms: 5000 }).then(() => window.close());
+  s.onerror = () => window.close();   // jangan tinggal tetingkap hitam
+  document.body.appendChild(s);
 </script>
 </body>
 </html>

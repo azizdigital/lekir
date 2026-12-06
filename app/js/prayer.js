@@ -164,7 +164,7 @@
   /* peringatan sebelum waktu + bila masuk waktu */
   setInterval(() => {
     if (!P.ready) return;
-    const now = Date.now(), day = new Date().toISOString().slice(0, 10);
+    const now = Date.now(), day = L.localDay();
     const fired = L.store.get('prayerFired', {}); if (fired.day !== day) { fired.day = day; fired.k = []; }
     for (const p of P.today) {
       if (p.key === 'imsak' || p.key === 'syuruk') continue;

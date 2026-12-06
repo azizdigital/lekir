@@ -95,10 +95,19 @@ function renderClients(list) {
   $('devList').innerHTML = list.length ? list.map(c => `<div class="item"><span class="dot"></span><div class="grow"><b>${esc(c.name)}</b><small>${esc(c.platform)} · ${esc(c.via)}${c.ip ? ' · ' + esc(c.ip) : ''} · ${ago(c.since)}</small></div>
     ${c.via === 'local' ? '' : `<button class="btn ghost small" data-kick="${esc(c.key)}">Putuskan</button><button class="btn ghost small danger" data-block="${esc(c.deviceId)}">Sekat</button>`}</div>`).join('')
     : '<p class="muted">Tiada phone bersambung. Pergi ke <a href="#" data-goto="pair">Pair phone</a>.</p>';
+  renderBlocked();
+}
+/* peranti yang disekat: boleh dibuka semula di sini */
+async function renderBlocked() {
+  const c = await safe(() => call('config')); if (!c) return;
+  const ids = c.blockedDevices || [];
+  let box = $('blockedList');
+  if (!box) { box = document.createElement('div'); box.id = 'blockedList'; box.className = 'list mt'; $('devList').after(box); box.addEventListener('click', async e => { const u = e.target.closest('[data-unblock]'); if (u) { await safe(() => call('unblock', u.dataset.unblock), 'Sekatan dibuka'); renderBlocked(); } }); }
+  box.innerHTML = ids.length ? `<p class="small muted">Peranti disekat</p>` + ids.map(id => `<div class="item"><div class="grow"><b>${esc(((c.devices || {})[id] || {}).name || id)}</b></div><button class="btn ghost small" data-unblock="${esc(id)}">Buka sekatan</button></div>`).join('') : '';
 }
 $('devList').addEventListener('click', async e => {
   const k = e.target.closest('[data-kick]'); if (k) await safe(() => call('kick', k.dataset.kick));
-  const b = e.target.closest('[data-block]'); if (b && confirm('Sekat peranti ini? Ia tidak boleh sambung lagi sehingga dibuka di tetapan.')) await safe(() => call('block', b.dataset.block), 'Disekat');
+  const b = e.target.closest('[data-block]'); if (b && confirm('Sekat peranti ini? Ia tidak boleh sambung lagi sehingga sekatan dibuka di bawah senarai ini.')) { await safe(() => call('block', b.dataset.block), 'Disekat'); renderBlocked(); }
 });
 window.hub.on('clients', list => { renderClients(list); if (status) status.clients = list; });
 $('btnSay').onclick = () => { const t = $('sayText').value.trim(); if (t) safe(() => call('say', t), 'Dihantar'); };
@@ -168,15 +177,22 @@ function renderEditor() {
     <div class="row gap mt"><button class="btn ghost" id="btnTest">Uji sekarang</button><button class="btn ghost danger" id="btnDel">Padam butang</button>
     <button class="btn ghost small" id="btnLeft">◀</button><button class="btn ghost small" id="btnRight">▶</button></div>
     <p class="small muted">Tekan "Simpan ke phone" selepas selesai.</p>`;
+  keepShown(b);
 }
 $('btnEditor').addEventListener('input', e => {
   const el = e.target, b = selBtn; if (!b) return;
   if (el.dataset.b === 'say') b.say = el.value.split(',').map(s => s.trim()).filter(Boolean);
   else if (el.dataset.b) b[el.dataset.b] = el.value;
-  else if (el.dataset.f) { b.action[el.dataset.f] = el.value; if (el.dataset.f === 'type' || el.dataset.f === 'req') { if (el.dataset.f === 'type') b.action = { type: el.value }; else b.action.data = {}; renderDeck(); return; } }
+  else if (el.dataset.f) { b.action[el.dataset.f] = el.value; if (el.dataset.f === 'type' || el.dataset.f === 'req') { if (el.dataset.f === 'type') b.action = { type: el.value }; else b.action.data = {}; renderDeck(); keepShown(b); return; } }
   else if (el.dataset.d) { b.action.data = b.action.data || {}; b.action.data[el.dataset.d] = el.value; }
   if (el.dataset.b === 'icon' || el.dataset.b === 'label') { const sel = document.activeElement === el; const pos = el.selectionStart; renderDeckGridOnly(); if (sel) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (x) {} } }
 });
+/* pilihan pertama yang dipaparkan oleh dropdown mesti disimpan juga (dulu kosong → butang gagal bila ditekan) */
+function keepShown(b) {
+  const ed = $('btnEditor'); if (!ed || !b || !b.action) return;
+  ed.querySelectorAll('select[data-f]').forEach(s => { if (s.dataset.f !== 'type' && (b.action[s.dataset.f] == null || b.action[s.dataset.f] === '')) b.action[s.dataset.f] = s.value; });
+  ed.querySelectorAll('select[data-d]').forEach(s => { b.action.data = b.action.data || {}; if (b.action.data[s.dataset.d] == null || b.action.data[s.dataset.d] === '') b.action.data[s.dataset.d] = s.value; });
+}
 function renderDeckGridOnly() { const page = deck.pages[deckPage]; $('deckGrid').innerHTML = page.buttons.map((b, i) => `<button class="dbtn ${selBtn === b ? 'sel' : ''}" data-i="${i}">${svg(b.icon)}<span>${esc(b.label)}</span><small>${esc(TYPES[(b.action || {}).type] || '')}</small></button>`).join(''); }
 $('btnEditor').addEventListener('click', async e => {
   const id = e.target.id, list = deck.pages[deckPage].buttons, i = list.indexOf(selBtn);

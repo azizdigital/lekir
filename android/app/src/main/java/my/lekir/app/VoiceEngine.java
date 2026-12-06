@@ -51,12 +51,15 @@ class VoiceEngine {
     private int trackRate, trackUsage;
     private Boolean present;
     private String espeakDir;
+    private volatile boolean dead = false;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable preloadLater = () -> { preload("ms"); preload(wantEn); };
 
     VoiceEngine(MainActivity act) {
         this.act = act; this.am = act.getAssets();
         /* Jangan bebankan phone masa app baru dibuka (splash, ucapan, Mod Live): muat model di latar 20 s kemudian.
            Sebelum model sedia, Lekir guna suara Google supaya tiada kelewatan. */
-        if (available()) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { preload("ms"); preload(wantEn); }, 20000);
+        if (available()) main.postDelayed(preloadLater, 20000);
     }
 
     boolean available() {
@@ -73,15 +76,16 @@ class VoiceEngine {
 
     /** muat model di latar (sekali); tunggu jika Mod Live aktif */
     void preload(String key) {
-        if (!available() || loaded.containsKey(key) || !queued.add(key)) return;
-        loader.submit(() -> {
+        if (dead || !available() || loaded.containsKey(key) || !queued.add(key)) return;
+        /* activity mungkin sudah dimusnahkan (dibuka semula): executor ditutup → jangan ranapkan app */
+        try { loader.submit(() -> {
             try {
                 while (paused) Thread.sleep(1000);
                 act.callJs("onTts", "loading", key);
                 load(key);
             } catch (Throwable e) { Log.w(TAG, "muat " + key + ": " + e); act.callJs("onTts", "loadfail", key); }
             finally { queued.remove(key); }
-        });
+        }); } catch (java.util.concurrent.RejectedExecutionException e) { queued.remove(key); }
     }
 
     /** id = untuk panggilan balik onTts; voice = en_male | en_female untuk ayat English. */
@@ -91,8 +95,9 @@ class VoiceEngine {
         if (!loaded.containsKey(key0)) {   // model belum sedia: jangan tunggu, guna Google sekarang dan muat di latar
             stop(); preload(key0); if (fallback != null) act.runOnUiThread(fallback); return;
         }
+        if (dead) { if (fallback != null) act.runOnUiThread(fallback); return; }
         stop = true; current = id;
-        worker.submit(() -> {
+        try { worker.submit(() -> {
             if (current != id) return;
             stop = false;
             try {
@@ -120,7 +125,7 @@ class VoiceEngine {
                 Log.w(TAG, "suara offline gagal: " + e);
                 if (current == id && fallback != null) act.runOnUiThread(fallback); else act.callJs("onTts", "error", id);
             }
-        });
+        }); } catch (java.util.concurrent.RejectedExecutionException e) { act.callJs("onTts", "error", id); }
     }
 
     void stop() {
@@ -130,8 +135,9 @@ class VoiceEngine {
     }
 
     void shutdown() {
+        dead = true; main.removeCallbacks(preloadLater);
         stop(); loader.shutdownNow();
-        worker.submit(() -> { for (OfflineTts t : loaded.values()) t.release(); loaded.clear(); if (track != null) { track.release(); track = null; } });
+        try { worker.submit(() -> { for (OfflineTts t : loaded.values()) t.release(); loaded.clear(); if (track != null) { track.release(); track = null; } }); } catch (Exception ignored) {}
         worker.shutdown();
     }
 
@@ -148,6 +154,7 @@ class VoiceEngine {
         c.maxNumSentences = 1;
         long t0 = System.currentTimeMillis();
         t = new OfflineTts(am, c);
+        if (dead) { t.release(); throw new IllegalStateException("enjin sudah ditutup"); }   // activity dimusnahkan semasa memuat
         Log.i(TAG, "model " + key + " dimuat dalam " + (System.currentTimeMillis() - t0) + " ms");
         if (key.equals("ms")) msChars = readTokens("voices/ms/tokens.txt");
         loaded.put(key, t);

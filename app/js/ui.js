@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const L = window.L, $ = L.$;
-  let toastTimer = 0, bubbleTimer = 0, controlsTimer = 0, confirmResolve = null, alarmItem = null, screen = 'home', deckPage = 0, meetSel = null;
+  let toastTimer = 0, bubbleTimer = 0, controlsTimer = 0, confirmTimer = 0, confirmResolve = null, alarmItem = null, screen = 'home', deckPage = 0, meetSel = null;
 
   const U = L.ui = {
     screen: () => screen,
@@ -51,11 +51,14 @@
       return new Promise(resolve => {
         if (confirmResolve) confirmResolve(false);
         confirmResolve = resolve;
+        /* tiada jawapan dalam 90 s: batal (jangan biar Lekir tunggu selama-lamanya) */
+        clearTimeout(confirmTimer); const mine = resolve; confirmTimer = setTimeout(() => { if (confirmResolve === mine) U.answerConfirm(false); }, 90000);
         $('confirmText').textContent = text; $('confirm').hidden = false;
         L.emit('confirmOpen', text, speak);
       });
     },
     answerConfirm(ok) {
+      clearTimeout(confirmTimer);
       if (!confirmResolve) return false;
       const r = confirmResolve; confirmResolve = null; $('confirm').hidden = true; r(!!ok);
       L.emit('confirmClose', ok); return true;
@@ -182,7 +185,7 @@
 
     /* ---- ingatan ---- */
     renderMemory() {
-      $('memList').innerHTML = L.tasks.facts().map(f => `<div class="mem"><span>${L.esc(f.text)}${f.secret ? '<span class="secret">rahsia</span>' : ''}</span><button data-forget="${L.esc(f.text)}">Padam</button></div>`).join('') || '<p class="note">Belum ada ingatan.</p>';
+      $('memList').innerHTML = L.tasks.facts().map(f => `<div class="mem"><span>${L.esc(f.text)}${f.secret ? '<span class="secret">rahsia</span>' : ''}</span><button data-forget="${L.esc(f.id)}">Padam</button></div>`).join('') || '<p class="note">Belum ada ingatan.</p>';
     }
   };
 
@@ -236,7 +239,7 @@
   });
   $('meetBtn').addEventListener('click', async () => { const r = L.meeting.active() ? await L.meeting.stop() : await L.meeting.start(); if (r && r.message) U.toast(r.message); U.renderMeeting(); });
   $('memForm').addEventListener('submit', e => { e.preventDefault(); const v = $('memInput').value.trim(); if (v) { L.tasks.remember(v, $('memSecret').checked); $('memInput').value = ''; $('memSecret').checked = false; U.renderMemory(); } });
-  $('memList').addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) { L.tasks.forget(b.dataset.forget); U.renderMemory(); } });
+  $('memList').addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) { L.tasks.forgetId(b.dataset.forget); U.renderMemory(); } });
   $('trSwap').addEventListener('click', () => { const a = L.S.translateFrom; L.S.translateFrom = L.S.translateTo; L.S.translateTo = a; L.save(); U.renderTranslate(); });
   $('trFrom').addEventListener('change', () => { L.S.translateFrom = $('trFrom').value; L.save(); U.renderTranslate(); });
   $('trTo').addEventListener('change', () => { L.S.translateTo = $('trTo').value; L.save(); U.renderTranslate(); });

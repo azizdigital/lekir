@@ -67,7 +67,7 @@ class Hub extends EventEmitter {
       /* rakaman dari phone: phone yang menghantar menerima pengesahan supaya boleh padam fail audionya */
       const summarise = m.segments > 0 && (m.upload ? this.cfg.whisper.summariseUploads !== false : this.cfg.whisper.autoSummary);
       const owner = m.clientKey && this.clients.get(m.clientKey);
-      const saved = { t: 'recSaved', id: m.id, file: m.file, segments: m.list || undefined, minutes: summarise };
+      const saved = { t: 'recSaved', id: m.id, file: m.file, segments: m.list || undefined, minutes: summarise, seconds: m.seconds, complete: m.complete !== false };
       if (owner) owner.send(saved); else this.broadcast(saved);
       this.broadcast({ t: 'transcript', id: m.id, done: true, file: m.file, segments: [] });
       this.broadcast({ t: 'alert', title: 'Mesyuarat', text: m.segments ? `Transkrip "${m.title}" siap dan disimpan di PC.` : `Rakaman "${m.title}" disimpan di PC.` });
@@ -235,7 +235,7 @@ class Hub extends EventEmitter {
           else if (m.op === 'chunk') {
             const seq = this.whisper.chunk({ id, seq: m.seq, data: m.data });
             const s = this.whisper.sessions.get(id);
-            if (s && s.upload && seq != null) client.send({ t: 'recAck', id, seq });
+            if (s && (s.upload || s.finishing) && seq != null) client.send({ t: 'recAck', id, seq });
           } else if (m.op === 'stop') this.whisper.stop({ id, segments: m.segments }).catch(e => this.log('Rakaman: ' + e.message, 'error'));
           else if (m.op === 'abort') this.whisper.abort({ id });
           this.emit('whisper');

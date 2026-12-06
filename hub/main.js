@@ -123,7 +123,7 @@ async function showSplash(done) {
       ['Memory core', `${(cfg.memory.facts || []).length} RECORDS`],
       ['Stream deck', `${(cfg.deck.pages || []).reduce((a, p) => a + (p.buttons || []).length, 0)} BUTTONS`]
     ];
-    const data = encodeURIComponent(JSON.stringify({ version: VERSION, lines, hello: 'LEKIR HUB ONLINE' }));
+    const data = encodeURIComponent(JSON.stringify({ version: VERSION, lines, hello: 'LEKIR HUB ONLINE', appBase: require('url').pathToFileURL(APP_DIR).href }));
     const win = new BrowserWindow({
       width: 760, height: 440, frame: false, resizable: false, center: true, alwaysOnTop: true, skipTaskbar: true, show: false,
       backgroundColor: '#02070A', icon: ICON,
@@ -276,7 +276,7 @@ handle('qr', async () => {
 handle('rotateToken', () => { config.rotateToken(); for (const c of [...hub.clients.values()]) if (c.via !== 'local') c.close(); hub.log('Token ditukar: semua phone perlu pair semula'); return true; });
 handle('regenCert', async () => { certInfo = await cert.regenerate(config.get().name); hub.log('Sijil baru dijana: mulakan semula hub, kemudian pair semula semua phone'); return certInfo.fingerprint; });
 handle('kick', key => { const c = hub.clients.get(key); if (c) c.close(); return true; });
-handle('block', deviceId => { const cfg = config.get(); if (!cfg.blockedDevices.includes(deviceId)) cfg.blockedDevices.push(deviceId); config.saveNow(); for (const c of [...hub.clients.values()]) if (c.deviceId === deviceId) c.close(); return true; });
+handle('block', deviceId => { const cfg = config.get(); if (!cfg.blockedDevices.includes(deviceId)) cfg.blockedDevices.push(deviceId); const cl = [...hub.clients.values()].find(c => c.deviceId === deviceId); if (cl) { cfg.devices[deviceId] = cfg.devices[deviceId] || {}; cfg.devices[deviceId].name = cl.name; } config.saveNow(); for (const c of [...hub.clients.values()]) if (c.deviceId === deviceId) c.close(); return true; });
 handle('unblock', deviceId => { const cfg = config.get(); cfg.blockedDevices = cfg.blockedDevices.filter(d => d !== deviceId); config.saveNow(); return true; });
 handle('logs', () => hub.logs);
 handle('say', text => { hub.broadcastOrPrimary({ t: 'say', text: String(text).slice(0, 1000), emotion: 'happy' }); return true; });

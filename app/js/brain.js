@@ -181,14 +181,27 @@
       const at = parseClock(m[2], m[3], m[4]); L.tasks.add('reminder', { text: m[1], at });
       return { text: `Beres! Saya ingatkan ${m[1]} pukul ${L.fmtTime12(new Date(at))}.`, emotion: 'happy' };
     }
+    /* batal: mesti arahan (di awal ayat), bukan sebarang ayat yang ada "buang semua …" */
+    if ((m = t.match(/^(?:lekir[, ]+)?(?:tolong\s+)?(?:batal(?:kan)?|cancel|padam(?:kan)?|hentikan|stop)\s+(?:semua\s+)?(timer|pemasa|alarm|peringatan|reminder|pomodoro)(?:\s+(?:pukul|jam|at)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(pagi|tengah ?hari|petang|malam|am|pm)?)?\b/) || t.match(/^(?:lekir[, ]+)?(?:tolong\s+)?(?:batal(?:kan)?|cancel)\s+(semua)\s*$/))) {
+      const map = { pemasa: 'timer', peringatan: 'reminder', semua: 'all' }, w = map[m[1]] || m[1];
+      if (m[2] && w !== 'pomodoro' && w !== 'all') {   // "batal alarm pukul 7": hanya yang pada jam itu
+        const at = new Date(parseClock(m[2], m[3], m[4] || (parseInt(m[2], 10) < 12 ? 'pagi' : '')));
+        const hit = L.tasks.items().filter(i => i.kind === w && new Date(i.at).getHours() === at.getHours() && new Date(i.at).getMinutes() === at.getMinutes());
+        hit.forEach(i => L.tasks.remove(i.id));
+        return { text: hit.length ? `Okay, ${hit.length} ${m[1]} pukul ${L.fmtTime12(at)} dibatalkan.` : `Tiada ${m[1]} pukul ${L.fmtTime12(at)}.`, emotion: 'neutral' };
+      }
+      const r = w === 'pomodoro' ? L.tasks.pomodoroStop() : L.tasks.cancel(w);
+      return { text: `Okay, dah batal${r.cancelled != null ? ' ' + r.cancelled : ''}.`, emotion: 'neutral' };
+    }
+    /* "alarm 10 minit (lagi)" = alarm dalam 10 minit, bukan pukul 10 */
+    if ((m = t.match(/(?:set\s+)?alarm\s+(?:dalam\s+)?(\d+(?:[.,]\d+)?)\s*(minit|min|minutes?|jam|hours?)\b/))) {
+      const n = parseFloat(m[1].replace(',', '.')), mins = /jam|hour/.test(m[2]) ? n * 60 : n;
+      L.tasks.add('alarm', { text: 'Alarm', inMinutes: mins });
+      return { text: `Alarm dalam ${m[1]} ${/jam|hour/.test(m[2]) ? 'jam' : 'minit'} dah set.`, emotion: 'happy' };
+    }
     if ((m = t.match(/(?:kejutkan|bangunkan)\s+(?:saya|aku)\s+(?:pukul|jam)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(pagi|tengah ?hari|petang|malam|am|pm)?/) || t.match(/(?:set\s+)?alarm\s+(?:pukul|jam)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(pagi|tengah ?hari|petang|malam|am|pm)?/))) {
       const at = parseClock(m[1], m[2], m[3] || (parseInt(m[1], 10) < 12 ? 'pagi' : '')); L.tasks.add('alarm', { text: 'Alarm', at });
       return { text: `Alarm pukul ${L.fmtTime12(new Date(at))} dah set.`, emotion: 'happy' };
-    }
-    if ((m = t.match(/(?:batal|cancel|padam|buang)\s+(?:semua\s+)?(timer|pemasa|alarm|peringatan|reminder|pomodoro|semua)/))) {
-      const map = { pemasa: 'timer', peringatan: 'reminder', semua: 'all' }, w = map[m[1]] || m[1];
-      const r = w === 'pomodoro' ? L.tasks.pomodoroStop() : L.tasks.cancel(w);
-      return { text: `Okay, dah batal${r.cancelled != null ? ' ' + r.cancelled : ''}.`, emotion: 'neutral' };
     }
     if ((m = t.match(/tukar\s+(?:gaya|rupa|style)\s+(?:ke\s+)?(minimal|hud|pixel|piksel)/))) {
       L.S.look = m[1] === 'piksel' ? 'pixel' : m[1]; L.save(); L.ui.applyLook();
@@ -200,7 +213,8 @@
     if ((m = t.match(/^(?:tolong\s+)?(?:bacakan|mainkan|pasang)\s+(.+)$/))) {
       const url = L.tools.findAudio(m[1]); if (url) { L.ui.playAudio(url, m[1]); return { text: '', emotion: 'love', silent: true }; }
     }
-    if (L.deck) { const b = L.deck.match(t); if (b) { L.deck.press(b); return { text: `${b.label}.`, emotion: 'happy' }; } }
+    /* butang "Ini apa?" disebut dengan suara: terus ke AI (alat look → kamera), bukan tekan butang (ia tanya semula & diabaikan kerana sibuk) */
+    if (L.deck) { const b = L.deck.match(t); if (b && b.id !== 'lekir:look') { L.deck.press(b); return { text: `${b.label}.`, emotion: 'happy' }; } }
     const secret = L.tasks.localSecretAnswer(text); if (secret) return { text: `Yang saya ingat: ${secret}.`, emotion: 'wink' };
     return null;
   }

@@ -150,21 +150,21 @@ input[type=text], input[type=password], input[type=number] { height: 44px; borde
 a { color: var(--eye); }
 
 /* dialog & overlay */
-#confirm { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 20; display: grid; place-items: center; padding: 20px; }
+#confirm { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 38; display: grid; place-items: center; padding: 20px; }
 .dlg { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; width: min(520px, 100%); }
 .dlg p { white-space: pre-line; font-size: 16px; margin: 0 0 10px; max-height: 50vh; overflow-y: auto; }
 .dlg-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
-#alarm { position: fixed; inset: 0; background: var(--bg); z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 20px; }
+#alarm { position: fixed; inset: 0; background: var(--bg); z-index: 39; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 20px; }
 #alarmTitle { font-family: var(--display); font-size: clamp(40px, 14vmin, 96px); color: var(--eye); }
 #alarmText { font-size: 22px; max-width: 700px; }
-#toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; display: none; z-index: 30; max-width: 90vw; text-align: center; }
-#qrScan { position: fixed; inset: 0; background: #000; z-index: 26; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; }
+#toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; display: none; z-index: 42; max-width: 90vw; text-align: center; }
+#qrScan { position: fixed; inset: 0; background: #000; z-index: 37; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; }
 #qrScan.on { display: flex; }
 #qrVideo { width: min(80vw, 480px); max-height: 60vh; object-fit: cover; border-radius: 16px; }
 video.mirror { transform: scaleX(-1); }
 .cam-row { display: flex; align-items: center; justify-content: center; gap: 28px; }
 .cam-flip svg, #camCancel svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#camView { position: fixed; inset: 0; background: #000; z-index: 27; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; padding: 12px; }
+#camView { position: fixed; inset: 0; background: #000; z-index: 36; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; padding: 12px; }
 #camView.on { display: flex; }
 #camVideo { width: min(92vw, 720px); max-height: 66vh; object-fit: cover; border-radius: 16px; cursor: pointer; }
 #camHint { margin: 0; font-size: 15px; opacity: .85; text-align: center; }
@@ -208,7 +208,7 @@ video.mirror { transform: scaleX(-1); }
 .diag-pre { max-height: 220px; overflow: auto; font-size: 11px; line-height: 1.35; background: rgba(255,255,255,.04); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-word; }
 
 /* kiblat */
-#qiblaView { position: fixed; inset: 0; z-index: 26; background: rgba(2, 6, 4, .96); color: #e8f0ea; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 16px 16px; }
+#qiblaView { position: fixed; inset: 0; z-index: 22; background: rgba(2, 6, 4, .96); color: #e8f0ea; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 16px 16px; }
 #qiblaView[hidden] { display: none; }
 .qb-head { display: flex; align-items: center; justify-content: space-between; font-size: 18px; }
 .qb-head svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -226,6 +226,7 @@ video.mirror { transform: scaleX(-1); }
 .qb-deg { font-size: 40px; font-weight: 600; color: var(--eye); }
 #qiblaWhere { opacity: .85; margin-top: 4px; }
 
+/* susunan lapisan: setup 35 < kamera 36 < QR 37 < pengesahan 38 < alarm 39 < penutup mula 40 < toast 42 */
 /* ujian suara & bunyi */
 .at-meter { height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); margin-top: 10px; overflow: hidden; }
 .at-meter > div { height: 100%; width: 0; background: var(--accent, #8CFF1A); transition: width .1s; }

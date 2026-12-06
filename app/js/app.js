@@ -159,7 +159,7 @@
       onEnd: (t) => {
         if (U.confirmOpen() && t && checkYesNo(t)) { mode = 'idle'; scheduleWake(); return; }
         if (t) { handleInput(t, 'voice'); return; }
-        if (!followUp && L.S.micMode !== 'open') { F.setEmotion('confused', 1400); U.bubble('', 'Tak dengar la… cuba lagi?', 2200); }
+        if (!followUp && L.S.micMode !== 'open') { F.setEmotion('confused', 1400); U.bubble('', L.t('Tak dengar la… cuba lagi?'), 2200); }
         followUp = false; mode = 'idle'; scheduleWake();
       }
     });
@@ -233,7 +233,7 @@
     if (mode === 'live' && L.live.state() === 'speaking') { L.live.interruptPlayback(); return; }
     if (mode === 'talk') { L.tts.stop(); return; }
     const now = performance.now(); taps = taps.filter(t => now - t < 1500); taps.push(now);
-    if (taps.length >= 6) { taps = []; L.sound.chirp('annoyed'); F.setEmotion('dizzy', 2200); U.bubble('', ['Eh, geli la!', 'Pening saya!', 'Okay okay, saya bangun!'][Math.floor(Math.random() * 3)], 2200); }
+    if (taps.length >= 6) { taps = []; L.sound.chirp('annoyed'); F.setEmotion('dizzy', 2200); U.bubble('', L.t(['Eh, geli la!', 'Pening saya!', 'Okay okay, saya bangun!'][Math.floor(Math.random() * 3)]), 2200); }
     else if (taps.length >= 4) { L.sound.chirp('annoyed'); F.setEmotion('annoyed', 1300); }
     else { const p = [['happy', 'giggle'], ['laugh', 'giggle'], ['love', 'love'], ['wink', 'tap'], ['surprised', 'surprise'], ['shy', 'tap']][Math.floor(Math.random() * 6)]; L.sound.chirp(p[1]); F.setEmotion(p[0], 1600); }
   });
@@ -320,7 +320,7 @@
   });
   L.on('prayerSoon', (p) => announce(`${L.S.prayerBefore} minit lagi masuk waktu ${p.name}.`, 'happy'));
   L.on('prayerTime', (p) => {
-    U.bubble('', `Dah masuk waktu ${p.name}.`, 15000); F.setEmotion('happy', 6000);
+    U.bubble('', L.t(`Dah masuk waktu ${p.name}.`), 15000); F.setEmotion('happy', 6000);
     if (L.S.azan) { A.pauseListening('azan'); if (mode === 'live') L.live.stop(); L.sound.azan(p.key === 'fajr', () => A.resumeListening('azan')); }
     else announce(`Dah masuk waktu ${p.name}.`, 'happy');
   });

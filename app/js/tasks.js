@@ -85,9 +85,21 @@
       saveFacts(); if (L.link) L.link.send({ t: 'memory', op: 'set', facts });
       return { ok: true };
     },
+    /* padam SATU fakta: padanan tepat dahulu; padanan separa hanya jika tepat satu fakta sepadan
+       (dulu "saya suka kopi" turut memadam "saya suka kopi tanpa gula", dan teks kosong memadam semua) */
     forget(text) {
-      const q = L.normalize(text); const before = facts.length;
-      facts = facts.filter(f => !L.normalize(f.text).includes(q) && !q.includes(L.normalize(f.text)));
+      const q = L.normalize(text || '');
+      if (q.length < 3) return { ok: false, error: 'Sebut fakta yang hendak dilupakan dengan lebih jelas.' };
+      let hit = facts.filter(f => L.normalize(f.text) === q);
+      if (!hit.length) {
+        hit = facts.filter(f => { const n = L.normalize(f.text); return n.includes(q) || (n.length >= 6 && q.includes(n)); });
+        if (hit.length > 1) return { ok: false, error: `Ada ${hit.length} fakta yang sepadan: ` + hit.slice(0, 5).map(f => f.secret ? '(rahsia)' : `"${f.text}"`).join(', ') + '. Sebut yang mana satu.' };
+      }
+      if (!hit.length) return { ok: false, error: 'Fakta itu tiada dalam ingatan.' };
+      return T.forgetId(hit[0].id);
+    },
+    forgetId(id) {
+      const before = facts.length; facts = facts.filter(f => f.id !== id);
       saveFacts(); if (L.link) L.link.send({ t: 'memory', op: 'set', facts });
       return { ok: true, removed: before - facts.length };
     },
@@ -110,7 +122,7 @@
     briefIfNeeded() {
       if (!L.S.brief) return '';
       const now = new Date(); if (now.getHours() < 4) return '';
-      const day = now.toISOString().slice(0, 10);
+      const day = L.localDay(now);
       if (L.store.get('briefDay', '') === day) return '';
       L.store.set('briefDay', day);
       const parts = [];

@@ -42,6 +42,7 @@
           lang: L.langTag(from), purpose: 'command', preferOffline: !L.online(),
           onPartial: (t) => { last = t; L.emit('trPartial', t); },
           onEnd: (t) => resolve((t || last || '').trim()),
+          onCancel: () => resolve(''),   // dihentikan (azan, peringatan, butang lain): jangan tergantung
           onError: () => {}
         });
       });

@@ -68,6 +68,9 @@ public class HostKwsTest {
         ks.release(); low.release();
         System.out.printf("dikesan %d/%d, probe %d/%d, salah kesan %d/8%n", tp, total, probeHit, total, fp);
         if (probeHit < total / 2) throw new AssertionError("probe terlalu sedikit mengesan");
+        /* kepekaan lalai (sama dengan app): mesti mengesan sekurang-kurangnya 2, dan hampir tiada salah kesan */
+        if (tp < 2) throw new AssertionError("pengesanan lalai terlalu rendah: " + tp + "/" + total);
+        if (fp > 1) throw new AssertionError("terlalu banyak salah kesan: " + fp + "/8");
         System.out.println("UJIAN JNI WAKE WORD LULUS");
     }
 }
