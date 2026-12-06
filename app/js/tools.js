@@ -92,7 +92,7 @@
       } },
     { name: 'ask_claude', get description() {
         const sk = (L.link && L.link.connected && L.link.skills) || [];
-        return 'Ask Claude (stronger model) for hard questions: careful reasoning, long writing, code, or work on the PC files. Pass the full question with context.'
+        return 'Ask Claude (stronger model) for hard questions: careful reasoning, long writing, code, or work on the PC files. Pass the full question with context. Claude can take up to a few minutes: before calling, say ONE short line (e.g. "Sekejap, saya tanya Claude."), then stay completely silent until the result arrives. When it arrives, read Claude\'s answer to the owner IN FULL, word for word, without summarising or adding commentary (skip only code blocks and URLs, saying they are on the PC).'
           + (sk.length ? ' Claude also has the owner\'s skills and will use them when relevant, so use ask_claude for tasks matching these skills: ' + sk.slice(0, 25).map(s => `${s.name} (${s.description})`).join('; ') : '');
       },
       parameters: obj({ question: S('STRING', 'full question with context') }, ['question']),

@@ -23,7 +23,9 @@ registerProcessor('lekir-cap', Cap);`;
   /* ukur kelewatan: bila awak berhenti bercakap -> bila Gemini mula menjawab */
   const B = () => L.busy || { set() {}, clear() {}, flash() {} }, D = (e, d) => L.diag && L.diag.mark(e, d);
   let talking = false, quietSince = 0, userStop = 0, waitTimer = 0, connT0 = 0, firstAudio = true, sentBytes = 0;
-  const gated = () => !L.S.liveBargeIn && (sources.length > 0 || Date.now() - playEnd < 350);
+  /* mic senyap: semasa Lekir bercakap, dan semasa alat panjang (Claude) sedang bekerja supaya Gemini tak menyampuk/membatalkan */
+  let toolRunning = 0, toolCancelled = false;
+  const gated = () => toolRunning > 0 || (!L.S.liveBargeIn && (sources.length > 0 || Date.now() - playEnd < 350));
   function onUserLevel(rms) {
     const now = Date.now();
     if (gated()) { talking = false; quietSince = 0; return; }
@@ -145,16 +147,26 @@ registerProcessor('lekir-cap', Cap);`;
       }
     }
     if (msg.toolCall && msg.toolCall.functionCalls) runTools(msg.toolCall.functionCalls);
+    if (msg.toolCallCancellation) { D('live: Gemini batalkan alat', (msg.toolCallCancellation.ids || []).join(',')); toolCancelled = true; }
   }
   async function runTools(calls) {
-    L.emit('live', 'thinking'); const t0 = Date.now(); B().set('liveTool', 'Menjalankan ' + calls.map(c => c.name).join(', ') + '…'); D('live: alat', calls.map(c => c.name).join(','));
+    L.emit('live', 'thinking'); const t0 = Date.now();
+    const claude = calls.some(c => c.name === 'ask_claude');
+    B().set('liveTool', claude ? 'Claude sedang bekerja…' : 'Menjalankan ' + calls.map(c => c.name).join(', ') + '…'); D('live: alat', calls.map(c => c.name).join(','));
+    toolRunning++; toolCancelled = false;
     const responses = [];
-    for (const c of calls) {
-      const r = await L.tools.run(c.name, c.args || {}, { mode: 'live' });
-      responses.push({ id: c.id, name: c.name, response: r && r.ok === false ? { error: r.error || 'failed' } : { result: r } });
-    }
+    try {
+      for (const c of calls) {
+        const r = await L.tools.run(c.name, c.args || {}, { mode: 'live' });
+        responses.push({ id: c.id, name: c.name, response: r && r.ok === false ? { error: r.error || 'failed' } : { result: r } });
+      }
+    } finally { toolRunning = Math.max(0, toolRunning - 1); }
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-    B().clear('liveTool'); D('live: alat siap', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+    else if (claude) {   // sesi Live dah tutup: jangan hilang jawapan Claude, baca dengan suara biasa
+      const a = responses.find(x => x.name === 'ask_claude'), t = a && a.response && a.response.result && a.response.result.answer;
+      if (t) { L.ui.bubble && L.ui.bubble('', t); L.tts.speak(t); }
+    }
+    B().clear('liveTool'); D('live: alat siap', ((Date.now() - t0) / 1000).toFixed(1) + ' s' + (toolCancelled ? ' (Gemini dah batalkan)' : ''));
     lastActive = Date.now();
   }
   function guessEmotion(t) {
@@ -199,7 +211,7 @@ registerProcessor('lekir-cap', Cap);`;
     setState('listening');
     clearInterval(idleTimer);
     idleTimer = setInterval(() => {
-      if (!sources.length && Date.now() - lastActive > (L.S.liveIdleSec || 25) * 1000) LV.stop();
+      if (!sources.length && !toolRunning && Date.now() - lastActive > (L.S.liveIdleSec || 25) * 1000) LV.stop();   // jangan tutup semasa Claude bekerja
     }, 1000);
     const arr = new Uint8Array(analyser.fftSize);
     clearInterval(levelTimer);
