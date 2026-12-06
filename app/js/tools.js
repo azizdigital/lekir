@@ -56,6 +56,9 @@
         if (ctx.mode === 'live') { const ok = await L.live.sendFrame(true); return ok ? { ok: true, note: 'A camera frame was sent to you; describe what you see.' } : { ok: false, error: 'camera unavailable' }; }
         return { ok: true, needImage: true };
       } },
+    { name: 'update_prayer_times', description: 'Download the official JAKIM prayer timetable over the internet and save it on the phone. ONLY call when the owner explicitly asks to update/download prayer times from JAKIM; otherwise prayer times come from the phone (offline).',
+      parameters: obj({}, []),
+      run: async () => { const msg = await L.prayer.updateOnline(); return { ok: !/^Tak dapat|^Saya tak dapat/.test(msg), message: msg }; } },
     { name: 'qibla', description: 'Show the qibla (prayer direction) compass on screen and get the bearing from the owner\'s location. Use when asked about kiblat/qibla direction.',
       parameters: obj({}, []),
       run: async () => { L.qibla.open(); const q = L.qibla.info(); return q ? { ok: true, bearing_deg: Math.round(q.deg), direction: q.dir, distance_km: q.km, from: q.place } : { ok: false, error: 'no location set' }; } },

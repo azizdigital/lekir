@@ -38,7 +38,9 @@
     'Mula rakam mesyuarat? Pastikan semua peserta tahu mesyuarat ini dirakam.': 'Start recording the meeting? Make sure everyone knows it is being recorded.', 'Dibatalkan': 'Cancelled',
     'Rakaman bermula; transkrip di PC.': 'Recording started; transcript on the PC.', 'Rakaman bermula; disimpan dalam phone sehingga PC bersambung.': 'Recording started; kept on the phone until the PC connects.',
     'Tiada kunci Gemini untuk terjemah online': 'No Gemini key for online translation', 'Terjemah offline perlukan APK Lekir': 'Offline translation needs the Lekir APK', 'APK sahaja': 'APK only',
-    'Kamera tidak tersedia': 'Camera unavailable', 'Kiblat': 'Qibla', 'Arah kiblat': 'Qibla direction', 'Zon JAKIM': 'JAKIM zone', 'Kiraan': 'Calculated',
+    'Kamera tidak tersedia': 'Camera unavailable', 'Pilih zon JAKIM di Settings': 'Pick a JAKIM zone in Settings', 'Muat waktu solat JAKIM…': 'Loading JAKIM prayer times…', 'Okay, saya muat waktu solat rasmi JAKIM sekarang.': 'Okay, loading the official JAKIM prayer times now.',
+    'Saya tak dapat tentukan zon JAKIM. Pilih zon di Settings dulu.': 'I could not work out the JAKIM zone. Pick a zone in Settings first.', 'Tak dapat muat data JAKIM sekarang. Saya teruskan guna kiraan dalam phone.': 'Could not load JAKIM data right now. I will keep using the phone calculation.',
+    'Lekir guna waktu solat dalam phone (tanpa internet). Untuk data rasmi JAKIM sebulan, cakap "Lekir, kemas kini waktu solat JAKIM".': 'Lekir uses prayer times from the phone (offline). For a month of official JAKIM data, say "Lekir, update JAKIM prayer times".', 'Kiblat': 'Qibla', 'Arah kiblat': 'Qibla direction', 'Zon JAKIM': 'JAKIM zone', 'Kiraan': 'Calculated',
     'Pilih sendiri jika zon automatik salah. Tanpa internet, Lekir kira waktu sendiri ikut kaedah JAKIM.': 'Pick manually if the automatic zone is wrong. Without internet, Lekir calculates times itself using the JAKIM method.',
     'Kiraan dalam phone (kaedah JAKIM, beza 1-2 minit). Data rasmi dimuat bila ada internet.': 'Calculated on the phone (JAKIM method, 1-2 minutes difference). Official data loads when online.',
     'Letak phone rata. Jauhkan dari besi/magnet. Jika jarum tak bergerak, halakan huruf U ke utara.': 'Hold the phone flat, away from metal/magnets. If the needle does not move, point the U to north.',
@@ -128,6 +130,7 @@
 
   /* corak untuk teks yang ada nilai di dalamnya: [regex BM, ganti English] */
   const P = [
+    [/^Siap\. Waktu solat rasmi JAKIM zon (\w+) untuk bulan ini( dan bulan depan)? dah disimpan dalam phone\.$/, (m, z, n) => `Done. Official JAKIM prayer times for zone ${z} for this month${n ? ' and next month' : ''} are saved on the phone.`],
     [/^Automatik ikut bandar(.*)$/, (m, z) => `Automatic from city${z}`],
     [/^Pusing ke (kanan|kiri) (\d+)°$/, (m, d, n) => `Turn ${d === 'kanan' ? 'right' : 'left'} ${n}°`],
     [/^(Utara|Timur Laut|Timur|Tenggara|Selatan|Barat Daya|Barat|Barat Laut) · ([\d,.]+) km ke Kaabah$/, (m, d, k) => `${({ 'Utara': 'North', 'Timur Laut': 'Northeast', 'Timur': 'East', 'Tenggara': 'Southeast', 'Selatan': 'South', 'Barat Daya': 'Southwest', 'Barat': 'West', 'Barat Laut': 'Northwest' })[d]} · ${k} km to the Kaaba`],

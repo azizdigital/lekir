@@ -1,10 +1,11 @@
-/* Lekir · waktu solat (JAKIM melalui api.waktusolat.app) dan cuaca (Open-Meteo). */
+/* Lekir · waktu solat: UTAMA tanpa internet (data JAKIM tersimpan atau kiraan kaedah JAKIM);
+   internet hanya bila diarah ("kemas kini waktu solat JAKIM"). Cuaca (Open-Meteo). */
 (function () {
   'use strict';
   const L = window.L;
   const NAMES = { imsak: 'Imsak', fajr: 'Subuh', syuruk: 'Syuruk', dhuhr: 'Zohor', asr: 'Asar', maghrib: 'Maghrib', isha: 'Isyak' };
   const ORDER = ['imsak', 'fajr', 'syuruk', 'dhuhr', 'asr', 'maghrib', 'isha'];
-  const P = L.prayer = { zone: '', today: [], ready: false, status: 'loading' };   // loading | nocity | offline | ready
+  const P = L.prayer = { zone: '', today: [], ready: false, status: 'loading' };   // loading | nocity | ready
   /* Dalam APK, ambil melalui Java (tiada sekatan CORS WebView) dengan had masa; jangan tergantung selama-lamanya. */
   const getJSON = async url => { const r = await L.http(url, { native: !!(L.native && L.native.http), timeout: 15000 }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 
@@ -15,28 +16,6 @@
     const p = r.results && r.results[0]; if (!p) throw new Error('city');
     L.S.lat = p.latitude; L.S.lon = p.longitude; L.S.cityLabel = [p.name, p.admin1].filter(Boolean).join(', '); L.save();
   }
-  async function resolveZone() {
-    if (L.S.prayerZone) return L.S.prayerZone;
-    await geocode();
-    if (L.S.lat == null) return '';
-    /* koordinat bandar kadang-kadang jatuh di laut (contoh Kemaman) dan pelayan balas ralat 500:
-       cuba titik berdekatan ke arah darat (barat) sebelum mengalah */
-    const lat = +L.S.lat, lon = +L.S.lon, tries = [[0, 0], [0, -0.03], [0, -0.06], [0.03, -0.05], [-0.03, -0.05], [0, -0.12], [0.06, -0.1], [-0.06, -0.1]];
-    for (const [dy, dx] of tries) {
-      try {
-        const z = await getJSON(`https://api.waktusolat.app/zones/${(lat + dy).toFixed(4)}/${(lon + dx).toFixed(4)}`);
-        if (z && z.zone) { L.S.prayerZone = z.zone; L.save(); L.diag && L.diag.mark('zon solat', `${z.zone} ${z.district || ''}`); break; }
-      } catch (e) { if (!/HTTP 5|HTTP 4/.test(e.message)) throw e; }   // tiada internet: berhenti, cuba lagi kemudian
-    }
-    return L.S.prayerZone;
-  }
-  async function month(zone, y, m) {
-    const key = `prayer.${zone}.${y}-${m}`;
-    const cached = L.store.get(key, null); if (cached) return cached;
-    const d = await getJSON(`https://api.waktusolat.app/v2/solat/${zone}?year=${y}&month=${m}`);
-    if (!d || !Array.isArray(d.prayers)) throw new Error('prayer');
-    L.store.set(key, d.prayers); return d.prayers;
-  }
   /* koordinat untuk kiraan dalam peranti: bandar (jika ada) atau titik wakil zon JAKIM */
   P.coords = () => {
     if (L.S.lat != null && L.S.lon != null && !L.S.prayerZoneManual) return { lat: +L.S.lat, lon: +L.S.lon, label: L.S.cityLabel || L.S.city || '' };
@@ -45,7 +24,7 @@
     if (L.S.lat != null && L.S.lon != null) return { lat: +L.S.lat, lon: +L.S.lon, label: L.S.cityLabel || L.S.city || '' };
     return null;
   };
-  /* sandaran tanpa internet: kira sendiri ikut kaedah JAKIM (beza 1 hingga 2 minit) */
+  /* kiraan dalam peranti ikut kaedah JAKIM (beza 1 hingga 2 minit) */
   function calcToday() {
     const c = P.coords(); if (!c || !L.solatKira) return false;
     const now = new Date(), o = L.solatKira.kira(now, c.lat, c.lon);
@@ -53,35 +32,83 @@
     P.today = ORDER.map(k => ({ key: k, name: (k === 'dhuhr' && now.getDay() === 5) ? 'Jumaat' : NAMES[k], at: o[MAP[k]].getTime() }));
     P.zone = L.S.prayerZone || ''; P.hijri = ''; P.source = 'kira';
     P.ready = true; P.status = 'ready'; P.loadedDay = now.getDate();
-    L.diag && L.diag.mark('solat', `kiraan dalam peranti (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)})`);
     L.emit('prayer', P.today);
     return true;
   }
-  let loading = null, retryTimer = 0, retryMs = 30000;
-  P.load = () => loading || (loading = load().finally(() => { loading = null; }));
-  async function load() {
-    clearTimeout(retryTimer);
-    try {
-      const zone = await resolveZone();
-      if (!zone) { P.status = (L.S.city || L.S.lat != null) ? 'offline' : 'nocity'; if (P.status === 'offline') throw new Error('zone'); L.emit('prayer', P.today); return; }
-      P.zone = zone;
-      const now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
-      const list = await month(zone, y, m);
-      const day = list.find(p => p.day === now.getDate()); if (!day) return;
+
+  /* ---------- zon tanpa internet: padankan nama bandar dengan senarai daerah zon JAKIM ---------- */
+  function zoneFromCity() {
+    const Z = L.solatKira && L.solatKira.ZON; if (!Z) return '';
+    const city = String(L.S.cityLabel || L.S.city || '').toLowerCase().split(',')[0].trim();
+    if (!city) return '';
+    const hit = Z.find(z => z[2].toLowerCase().split(/,\s*/).some(d => d.replace(/^(bandar|kota)\s+/, '') === city.replace(/^(bandar|kota)\s+/, '')))
+      || Z.find(z => z[2].toLowerCase().includes(city));
+    if (hit) return hit[0];
+    if (L.S.lat != null && L.S.lon != null) return L.solatKira.zonTerdekat(+L.S.lat, +L.S.lon)[0];
+    return '';
+  }
+
+  /* data JAKIM tersimpan (dimuat bila diarah) untuk zon & bulan ini */
+  const cached = (zone, y, m) => zone ? L.store.get(`prayer.${zone}.${y}-${m}`, null) : null;
+
+  /* ---------- UTAMA: tanpa internet. Data JAKIM tersimpan jika ada, jika tidak kiraan kaedah JAKIM ---------- */
+  let loading = null;
+  P.load = () => loading || (loading = Promise.resolve().then(load).finally(() => { loading = null; }));
+  function load() {
+    if (!L.S.prayerZone || (!L.S.prayerZoneManual && L.S.prayerZoneCity !== (L.S.city || ''))) {
+      const z = zoneFromCity(); if (z) { L.S.prayerZone = z; L.S.prayerZoneCity = L.S.city || ''; L.save(); }
+    }
+    const zone = L.S.prayerZone, now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
+    P.zone = zone;
+    const list = cached(zone, y, m), day = list && list.find(p => p.day === now.getDate());
+    if (day) {
       P.today = ORDER.filter(k => day[k]).map(k => ({ key: k, name: (k === 'dhuhr' && now.getDay() === 5) ? 'Jumaat' : NAMES[k], at: day[k] * 1000 }));
       P.hijri = day.hijri || ''; P.source = 'jakim';
-      P.ready = true; P.status = 'ready'; retryMs = 30000; P.loadedDay = now.getDate(); L.emit('prayer', P.today);
-      if (now.getDate() > 24) month(zone, m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1).catch(() => {});
-    } catch (e) {
-      console.warn('prayer', e);
-      if (!P.ready || P.source === 'kira') { if (!calcToday() && !P.ready) { P.status = P.status === 'nocity' ? 'nocity' : 'offline'; L.emit('prayer', P.today); } }
-      /* cuba lagi: 30 s, 1 min, 2 min ... paling lama 10 min */
-      retryTimer = setTimeout(P.load, retryMs); retryMs = Math.min(retryMs * 2, 600000);
+      P.ready = true; P.status = 'ready'; P.loadedDay = now.getDate(); L.emit('prayer', P.today);
+      return true;
     }
+    if (calcToday()) return true;
+    P.ready = false; P.status = 'nocity'; L.emit('prayer', P.today);
+    return false;
   }
-  const want = () => !P.ready || P.source === 'kira';   // masih guna kiraan: cuba dapatkan data rasmi
-  window.addEventListener('online', () => { if (want()) { retryMs = 30000; P.load(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && want()) P.load(); });
+
+  /* ---------- internet HANYA bila diarah: "Lekir, kemas kini waktu solat JAKIM" ---------- */
+  async function resolveZoneOnline() {
+    if (L.S.prayerZoneManual && L.S.prayerZone) return L.S.prayerZone;
+    await geocode();
+    if (L.S.lat == null) return L.S.prayerZone || '';
+    /* koordinat bandar kadang-kadang jatuh di laut (contoh Kemaman): cuba titik berdekatan ke arah darat */
+    const lat = +L.S.lat, lon = +L.S.lon, tries = [[0, 0], [0, -0.03], [0, -0.06], [0.03, -0.05], [-0.03, -0.05], [0, -0.12], [0.06, -0.1], [-0.06, -0.1]];
+    for (const [dy, dx] of tries) {
+      try {
+        const z = await getJSON(`https://api.waktusolat.app/zones/${(lat + dy).toFixed(4)}/${(lon + dx).toFixed(4)}`);
+        if (z && z.zone) { L.S.prayerZone = z.zone; L.S.prayerZoneCity = L.S.city || ''; L.save(); L.diag && L.diag.mark('zon solat', `${z.zone} ${z.district || ''}`); break; }
+      } catch (e) { if (!/HTTP 5|HTTP 4/.test(e.message)) throw e; }
+    }
+    return L.S.prayerZone;
+  }
+  async function fetchMonth(zone, y, m) {
+    const d = await getJSON(`https://api.waktusolat.app/v2/solat/${zone}?year=${y}&month=${m}`);
+    if (!d || !Array.isArray(d.prayers) || d.prayers.length < 28) throw new Error('data JAKIM tidak lengkap');
+    L.store.set(`prayer.${zone}.${y}-${m}`, d.prayers); return d.prayers;
+  }
+  /* pulangkan ayat untuk diucap */
+  P.updateOnline = async () => {
+    L.busy && L.busy.set('solat', 'Muat waktu solat JAKIM…');
+    try {
+      const zone = await resolveZoneOnline();
+      if (!zone) return 'Saya tak dapat tentukan zon JAKIM. Pilih zon di Settings dulu.';
+      const now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
+      await fetchMonth(zone, y, m);
+      let extra = '';
+      if (now.getDate() > 20) { try { await fetchMonth(zone, m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1); extra = ' dan bulan depan'; } catch (e) {} }
+      P.ready = false; load();
+      return `Siap. Waktu solat rasmi JAKIM zon ${zone} untuk bulan ini${extra} dah disimpan dalam phone.`;
+    } catch (e) {
+      L.diag && L.diag.mark('solat', 'muat JAKIM gagal: ' + e.message);
+      return 'Tak dapat muat data JAKIM sekarang. Saya teruskan guna kiraan dalam phone.';
+    } finally { L.busy && L.busy.clear('solat'); }
+  };
   P.next = () => {
     const now = Date.now();
     return P.today.find(p => p.at > now && p.key !== 'imsak' && p.key !== 'syuruk') || null;
@@ -158,7 +185,8 @@
     if (!force && Date.now() - W.at < 20 * 60000) return;
     W.at = Date.now();
     try {
-      await geocode(); if (L.S.lat == null) return;
+      await geocode(); if (!L.prayer.ready) L.prayer.load();   // bandar baru dikenal pasti: kira waktu solat
+      if (L.S.lat == null) return;
       const d = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${L.S.lat}&longitude=${L.S.lon}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=3&timezone=auto`);
       const c = d.current, dl = d.daily, [desc, icon] = WMO(c.weather_code);
       W.now = {

@@ -135,6 +135,11 @@
       setTimeout(() => L.app.rebootMemory(), 60);
       return { text: '', emotion: 'surprised', silent: true };
     }
+    /* waktu solat: internet hanya bila diarah */
+    if (/\b(kemas\s*kini|update|muat(\s+turun)?|ambil|dapatkan|refresh|segarkan)\b.*\b(waktu\s+)?solat\b|\bwaktu\s+solat\b.*\b(jakim|rasmi|online|internet)\b|\bupdate\s+prayer\s+times?\b/.test(t)) {
+      L.prayer.updateOnline().then(msg => { msg = L.t(msg); L.ui.toast && L.ui.toast(msg, 5000); L.tts.speak(msg); });
+      return { text: 'Okay, saya muat waktu solat rasmi JAKIM sekarang.', emotion: 'happy' };
+    }
     /* arah kiblat (kiraan dalam phone, tanpa internet) */
     if (/\b(arah\s+)?kiblat\b|\bqibla\b|\bqiblah\b/.test(t)) { setTimeout(() => L.qibla.open(), 300); return { text: L.qibla.text(), emotion: 'happy' }; }
     /* kamera depan/belakang: "guna kamera belakang", "use the back camera", "tukar kamera"; "tengok belakang, ini apa?" terus ke AI */

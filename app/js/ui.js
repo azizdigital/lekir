@@ -89,7 +89,7 @@
       $('zoneSrc').textContent = L.prayer.source === 'kira' ? 'Kiraan' : 'JAKIM';
       $('zoneSrc').title = L.prayer.source === 'kira' ? L.t('Kiraan dalam phone (kaedah JAKIM, beza 1-2 minit). Data rasmi dimuat bila ada internet.') : '';
       const nx = L.prayer.next(), cur = L.prayer.current();
-      $('nextPrayer').textContent = nx ? `${nx.name} dalam ${L.fmtDur(nx.at - Date.now())}` : (L.prayer.ready ? 'Selesai untuk hari ini' : L.prayer.status === 'nocity' ? 'Tetapkan bandar di Settings' : L.prayer.status === 'offline' ? 'Tiada internet · cuba lagi sekejap' : 'Memuatkan…');
+      $('nextPrayer').textContent = nx ? `${nx.name} dalam ${L.fmtDur(nx.at - Date.now())}` : (L.prayer.ready ? 'Selesai untuk hari ini' : L.prayer.status === 'nocity' ? 'Pilih zon JAKIM di Settings' : 'Memuatkan…');
       $('prayerRows').innerHTML = L.prayer.today.filter(p => p.key !== 'imsak').map(p => {
         const cls = cur && p.key === cur.key ? 'now' : nx && p.key === nx.key ? 'next' : p.key === 'syuruk' ? 'muted' : '';
         return `<div class="prow ${cls}"><span>${L.esc(p.name)}</span><span>${L.fmtTime(new Date(p.at))}</span></div>`;
