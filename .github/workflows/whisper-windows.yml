@@ -21,7 +21,7 @@ jobs:
       - name: Bina (CPU x64, AVX2, OpenMP, runtime statik)
         shell: pwsh
         run: |
-          cmake -S wcpp -B b -G "Visual Studio 17 2022" -A x64 `
+          cmake -S wcpp -B b -A x64 `
             -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON `
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=ON `
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
@@ -29,7 +29,7 @@ jobs:
           Get-ChildItem b -Recurse -Filter whisper-cli.exe | Select-Object -First 1 -ExpandProperty FullName | Tee-Object -Variable exe
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item $exe out\
-          $omp = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Filter vcomp140.dll -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' -and $_.FullName -match 'OpenMP' } | Select-Object -First 1
+          $omp = Get-ChildItem "C:\Program Files\Microsoft Visual Studio", "C:\Program Files (x86)\Microsoft Visual Studio" -Recurse -Filter vcomp140.dll -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' -and $_.FullName -match 'OpenMP' } | Select-Object -First 1
           if ($omp) { Copy-Item $omp.FullName out\ ; "OpenMP: $($omp.FullName)" } else { Write-Warning "vcomp140.dll tidak dijumpai" }
           Copy-Item wcpp\LICENSE out\LICENSE-whisper.cpp.txt
           "whisper.cpp $env:WHISPER_TAG dibina oleh GitHub Actions (azizdigital/lekir) untuk Lekir Hub." | Out-File out\README-Lekir.txt
