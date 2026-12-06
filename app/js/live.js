@@ -29,6 +29,8 @@ registerProcessor('lekir-cap', Cap);`;
 
   /* sess: nombor sesi; pengendali soket/alat sesi lama diabaikan supaya tidak mengganggu sesi baharu */
   let sess = 0, workletCtx = null;
+  const FOREIGN = /[\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{2,}/, ASKED_LANG = /\b(cina|mandarin|chinese|tamil|hindi|jepun|japanese|korea|korean|thai|terjemah\w*|translate|translation)\b/i;
+  let langFixed = false, dropBot = false, langFixes = 0;
   let ws = null, ac = null, micStream = null, node = null, src = null, analyser = null, outGain = null;
   let playEnd = 0, playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0, camOn = false, netTimer = 0;
   let userText = '', botText = '', state = 'closed';
@@ -91,7 +93,7 @@ registerProcessor('lekir-cap', Cap);`;
       if (LV.active()) return;
       if (!L.S.geminiKey) { L.emit('liveError', 'nokey'); return; }
       const my = ++sess;
-      setState('connecting'); userText = ''; botText = ''; setupDone = false;
+      setState('connecting'); userText = ''; botText = ''; langFixed = dropBot = false; langFixes = 0; setupDone = false;
       connT0 = Date.now(); sentBytes = 0; greeted = false; D('live: menyambung', L.S.liveModel); B().set('live', 'Menyambung ke Gemini…');
       /* hentikan suara mod biasa & jeda pemuatan model suara offline: CPU untuk audio Live */
       try { L.tts.stop(); if (L.native && L.native.voiceBusy) L.native.voiceBusy(true); } catch (e) {}
@@ -159,7 +161,7 @@ registerProcessor('lekir-cap', Cap);`;
     if (msg.goAway) { setTimeout(() => { if (LV.active() && !sources.length) LV.stop(); }, 500); }
     const sc = msg.serverContent;
     if (sc) {
-      if (sc.interrupted) { interruptPlayback(); botText = ''; D('live: dipotong (awak bercakap)'); }
+      if (sc.interrupted) { dropBot = false; interruptPlayback(); botText = ''; D('live: dipotong (awak bercakap)'); }
       if (sc.inputTranscription && sc.inputTranscription.text) {
         userText += sc.inputTranscription.text; lastActive = Date.now();
         if (!talking && !userStop) B().set('liveHear', 'Gemini sedang dengar…', { noTime: true }); D('live: Gemini dengar', sc.inputTranscription.text);
@@ -167,11 +169,16 @@ registerProcessor('lekir-cap', Cap);`;
         if (state !== 'listening' && !sources.length) setState('listening');
       }
       if (sc.modelTurn && sc.modelTurn.parts) {
-        for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data) { onFirstAudio(); playPcm(p.inlineData.data); }
+        if (!dropBot) for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data) { onFirstAudio(); playPcm(p.inlineData.data); }   // dropBot: baki audio jawapan bahasa salah
         lastActive = Date.now();
       }
       if (sc.outputTranscription && sc.outputTranscription.text) {
         botText += sc.outputTranscription.text; L.emit('liveSaid', botText.trim(), userText.trim());
+        /* Gemini mula bercakap Cina/Korea/Hindi walaupun peraturan bahasa: potong & minta ulang dalam BM/English (sekali setiap giliran) */
+        if (!langFixed && langFixes < 3 && FOREIGN.test(botText) && !ASKED_LANG.test(userText)) {
+          langFixed = true; langFixes++; dropBot = true; interruptPlayback(); D('live: bahasa lain, minta ulang', botText.trim().slice(0, 40)); botText = '';
+          LV.sendText(L.S.uiLang === 'en' ? '(System: you answered in the wrong language. Repeat your last answer in English only.)' : '(Sistem: awak tersilap bahasa. Ulang jawapan tadi dalam Bahasa Melayu Malaysia sahaja.)');
+        }
       }
       if (sc.turnComplete) {
         firstAudio = true; B().clear('liveHear'); D('live: giliran tamat', botText.trim().slice(0, 80));
@@ -179,7 +186,7 @@ registerProcessor('lekir-cap', Cap);`;
         if (userText.trim() && L.brain.latinish(userText)) L.brain.note('user', userText.trim());
         if (botText.trim() && L.brain.latinish(botText)) L.brain.note('assistant', `[${guessEmotion(botText)}] ${botText.trim()}`);
         L.emit('liveTurn', userText.trim(), botText.trim(), guessEmotion(botText));
-        userText = ''; botText = '';
+        userText = ''; botText = ''; langFixed = false; dropBot = false;
       }
     }
     if (msg.toolCall && msg.toolCall.functionCalls) runTools(msg.toolCall.functionCalls);

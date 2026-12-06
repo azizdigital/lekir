@@ -10,6 +10,9 @@
     nakal: 'You are cheeky and witty, tease the owner a little (never mean) with playful comebacks, but always help properly.'
   };
   /* BM/English guna huruf Latin; teks yang kebanyakannya tulisan lain = Gemini salah dengar */
+  /* tulisan bukan Latin/Arab: Cina, Jepun, Korea, India, Thai */
+  const FOREIGN = /[\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]{2,}/;
+  const ASKED_LANG = /\b(cina|mandarin|chinese|tamil|hindi|jepun|japanese|korea|korean|thai|terjemah\w*|translate|translation)\b/i;
   const latinish = (s) => { const letters = String(s || '').match(/\p{L}/gu) || []; if (!letters.length) return true; const lat = String(s).match(/[A-Za-z\u00C0-\u024F]/g) || []; return lat.length / letters.length >= 0.8; };
   let history = L.store.get('history', []).filter(m => m && latinish(m.content));
   const saveHistory = () => { while (history.length > 20) history.shift(); while (history.length && history[0].role !== 'user') history.shift(); L.store.set('history', history); };
@@ -40,7 +43,7 @@
       `If the owner says "activate", "Lekir activate", "Lekir online" or "bangun Lekir", reply with exactly: "${activationLine()}"`,
       `You chat with your owner${who}, answer questions, look things up and help with daily life, prayer times, reminders and the owner's PC.`,
       L.persona && L.persona.key() !== 'lekir' ? L.persona.prompt(mode) : `Personality: ${PERSONALITY[L.S.personality] || PERSONALITY.campur}`,
-      'Language: reply in the language mix the owner uses: casual Malaysian Malay, English, or a natural mix of both (and Mandarin, Tamil or Arabic when the owner speaks them or asks for a translation). Use Malaysian Malay words and spelling, never Indonesian.' + (L.S.uiLang === 'en' ? ' The owner chose an English interface, so default to English when unsure.' : ''),
+      'Language: reply in the language mix the owner uses: casual Malaysian Malay, English, or a natural mix of both (use Mandarin, Tamil or another language ONLY when the owner explicitly asks for a translation or for words in that language; never because speech recognition produced odd words). Use Malaysian Malay words and spelling, never Indonesian.' + (L.S.uiLang === 'en' ? ' The owner chose an English interface, so default to English when unsure.' : ''),
       'Replies are spoken aloud: keep them short (1 to 3 sentences, about 60 words at most unless asked for detail), plain text, no markdown, no lists, no emoji, no URLs. Say numbers and times naturally.',
       'When asked to do something, acknowledge briefly ("Beres!", "Okay bos!") and say in one short sentence what you did.',
       'Only claim you did something (set a reminder, controlled the PC, sent an email) when the tool result says it worked.',
@@ -142,6 +145,15 @@
       L.prayer.updateOnline().then(msg => { msg = L.t(msg); L.ui.toast && L.ui.toast(msg, 5000); L.tts.speak(msg); })
         .catch(e => { L.diag && L.diag.mark('solat: kemas kini gagal', String(e && e.message || e)); const m = L.t('Gagal kemas kini waktu solat. Cuba lagi bila ada internet.'); L.ui.toast && L.ui.toast(m, 5000); L.tts.speak(m); });
       return { text: 'Okay, saya muat waktu solat rasmi JAKIM sekarang.', emotion: 'happy' };
+    }
+    /* status sambungan Hub PC: "dah connect ke PC belum?", "is the PC connected?" → jawab status sebenar (dulu bank offline beri cara pair) */
+    const PCW = '(?:pc|hub|komputer|computer|laptop|pisi)', CONW = '(?:connect(?:ed)?|konek|sambung|bersambung|disambung|pair(?:ed)?)';
+    const PCST = new RegExp(`\\b${CONW}\\s+(?:(?:ke|dengan|ngan|to|with|kat|pada|the|belum|dah|lagi|yet|already|lekir)\\s+){0,3}${PCW}\\b|\\b${PCW}\\s+(?:(?:dah|sudah|ke|is|tak|belum|masih|still|awak|kau|kita|already)\\s+){0,2}(?:${CONW}|online)\\b`);
+    if (PCST.test(t) && /\b(dah|sudah|belum|ke|tak|ka|kah|is|are|yet|still|status|masih|tau|tahu)\b|\?/.test(t) && !/\b(macam\s+mana|camne|cara|how\s+(to|do|can)|bagaimana|tolong\s+sambung|putus(kan)?|disconnect)\b/.test(t)) {
+      const K = L.link, name = K.hubName || (L.S.hub && L.S.hub.name) || 'PC';
+      if (K.connected) return { text: `Ya, dah bersambung dengan Hub PC ${name}.`, emotion: 'happy' };
+      if (L.S.hub && L.S.hub.token) return { text: 'Belum. Saya cuba sambung ke Hub PC tapi tak dapat. Pastikan Lekir Hub dibuka di PC dan phone guna hotspot PC atau WiFi yang dipercayai.', emotion: 'sad' };
+      return { text: 'Belum. Phone ini belum di-pair dengan PC. Buka Lekir Hub di PC, kemudian Settings › Hub PC › Pair dengan PC dan imbas QR.', emotion: 'neutral' };
     }
     /* arah kiblat (kiraan dalam phone, tanpa internet) */
     if (/\b(arah\s+)?kiblat\b|\bqibla\b|\bqiblah\b/.test(t)) { setTimeout(() => L.qibla.open(), 300); return { text: L.qibla.text(), emotion: 'happy' }; }
@@ -284,7 +296,7 @@
       if (quick && quick.text) quick.text = L.t(quick.text);
       if (quick) { remember('user', text); if (quick.text) remember('assistant', `[${quick.emotion}] ${quick.text}`); return quick; }
       /* bank jawapan offline: sentiasa dicuba dulu (pilihan pemilik), AI hanya jika tiada padanan */
-      const qa = !opts.image && !opts.skipLocal && L.qa ? L.qa.match(text) : null;
+      const qa = !opts.image && !opts.skipLocal && L.qa ? L.qa.match(text, { online: L.online() }) : null;   // ada internet: padanan ketat, soalan lain terus ke AI
       if (qa) { remember('user', text); remember('assistant', `[${qa.emotion}] ${qa.text}`); L.usage && L.usage('offline'); return { text: qa.text, emotion: qa.emotion, offline: true }; }
       if (!L.online()) return { text: L.t(friendly({})), emotion: 'sad' };
       const preferClaude = /\b(tanya|guna)\s+claude\b|\bask claude\b/i.test(text);
@@ -314,6 +326,15 @@
           const follow = msgs.concat([{ role: 'assistant', content: out.raw }, { role: 'user', content: 'TOOL RESULTS (answer the owner now, short, no ACTIONS line): ' + JSON.stringify(results).slice(0, 6000) }]);
           try { const o2 = await chain(follow, sys, null, false); const r2 = parseReply(o2.raw); reply = { text: r2.text, emotion: r2.emotion || reply.emotion, actions: [] }; } catch (e) {}
         }
+      }
+      /* jawapan dalam tulisan asing (Cina/Korea/India/Thai) sedangkan pemilik tak minta terjemahan: minta semula sekali */
+      if (FOREIGN.test(reply.text || '') && !ASKED_LANG.test(text)) {
+        L.diag && L.diag.mark('ai: jawapan bahasa lain, minta semula', (reply.text || '').slice(0, 60));
+        try {
+          const o3 = await chain(msgs.concat([{ role: 'assistant', content: out.raw }, { role: 'user', content: 'Reply again to my previous message ONLY in ' + (L.S.uiLang === 'en' ? 'English' : 'Malaysian Malay') + '. Do not use any other language.' }]), sys, null, false);
+          const r3 = parseReply(o3.raw); if (r3.text && !FOREIGN.test(r3.text)) reply = { text: r3.text, emotion: r3.emotion || reply.emotion, actions: [] };
+        } catch (e) {}
+        if (FOREIGN.test(reply.text || '')) reply = { text: L.t('Maaf, saya tersasul bahasa. Boleh ulang soalan tadi?'), emotion: 'sad', actions: [] };
       }
       if (!reply.text) reply.text = 'Okay.';
       remember('assistant', `[${reply.emotion}] ${reply.text}`);

@@ -18,6 +18,12 @@ console.log('--- tambahan ---'); let m2 = 0;
 for (const q of more) { const r = L.qa.match(q, {}); const d = L.qa.match(q, { debug: true, min: 0 }); if (r) m2++; console.log(r ? '✓' : '✗', q.padEnd(40), r ? `${r.score} ${r.id} ${r.lang} → ${r.text.slice(0, 45)}` : `(best ${d && d.score != null ? d.score.toFixed(2) : '-'} ${d ? d.id : '-'})`); }
 console.log(`tambahan ${m2}/${more.length}`);
 
+/* ada internet: soalan lain mesti ke AI, bukan dijawab bank offline (laporan pemilik: "cakap lain, dia jawab lain") */
+const strictNot = ['hari ni cuaca macam mana', 'cuaca esok macam mana', 'apa berita hari ni', 'what is the weather today', 'what is the news today', 'awak faham tak apa saya cakap', 'macam mana nak masak nasi lemak', 'berapa suhu sekarang', 'kenapa phone saya lambat', 'awak dah connect dengan pc', 'dah connect ke pc belum', 'connect ke belum ke pc'];
+let sb = 0; console.log('--- ada internet: tidak patut padan ---');
+for (const q of strictNot) { const r = L.qa.match(q, { online: true }); if (r) sb++; console.log(r ? '✗ SALAH' : '✓', q.padEnd(40), r ? `${r.score} ${r.id}` : ''); }
+if (sb) { console.error('Padanan ketat (online) tersalah padan'); process.exit(1); }
+
 const total = L.qa.count();
 if (total < 250) { console.error('Bank kurang daripada 250:', total); process.exit(1); }
 if (bad > 0) { console.error('Ada soalan yang tersalah padan'); process.exit(1); }

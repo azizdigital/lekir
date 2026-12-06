@@ -35,8 +35,24 @@
   function cos(a, b) { let dot = 0, na = 0, nb = 0; for (const [k, v] of a) { na += v * v; if (b.has(k)) dot += v * b.get(k); } for (const v of b.values()) nb += v * v; return na && nb ? dot / Math.sqrt(na * nb) : 0; }
   function stem(w) { return w.replace(/^(ber|mem|men|meng|pen|peng|di|ter|se)(?=\w{3,})/, '').replace(/(kan|nya|lah|kah|ing|ed|es|s)$/, ''); }
 
-  function score(qn, qt, qg, p) {
+  /* kata soalan/pengisi: tidak dikira sebagai 'topik' bila tiada dalam corak */
+  const GENERIC = new Set(['macam', 'mana', 'bagaimana', 'kenapa', 'siapa', 'bila', 'berapa', 'mengapa', 'how', 'why', 'who', 'when', 'where', 'which', 'tak', 'not', 'belum', 'sudah', 'dengan', 'untuk', 'pada', 'sekarang', 'now', 'today', 'okay', 'ya', 'yes', 'no', 'hai', 'hi', 'hello', 'tell', 'beritahu', 'bagi', 'give', 'about', 'pasal', 'tentang', 'banyak', 'sikit', 'sangat', 'much', 'many', 'kawan', 'bro', 'boss', 'bos', 'abang', 'kak', 'tuan', 'cik']);
+  /* strict (ada internet, AI boleh jawab): tolak padanan yang abaikan kata topik soalan. Tanpa internet: longgar seperti dulu */
+  function score(qn, qt, qg, p, strict) {
     if (qn === p.n) return 1;
+    const sc = score0(qn, qt, qg, p);
+    if (!strict) return sc;
+    /* soalan ada kata topik (contoh "cuaca", "pc") yang tiada dalam corak, dan corak tak dipenuhi sepenuhnya:
+       ini soalan lain (dulu "cuaca macam mana" dijawab "saya okay, awak macam mana") */
+    const ps = new Set(p.t.map(stem)), qs = new Set(qt.map(stem));
+    const topic = [...qs].filter(w => !ps.has(w) && !GENERIC.has(w) && w.length >= 3);
+    let inter = 0; for (const w of ps) if (qs.has(w)) inter++;
+    const content = [...ps].filter(w => !GENERIC.has(w));   // corak seperti "macam mana kau" tiada kata topik langsung
+    if (topic.length && (inter < ps.size || !content.length)) return sc * 0.55;
+    if (topic.length) return sc * (topic.length >= 2 ? 0.8 : 0.88);
+    return sc;
+  }
+  function score0(qn, qt, qg, p) {
     const pt = p.t;
     if (!pt.length || !qt.length) return cos(qg, p.g) * 0.9;
     const qs = new Set(qt.map(stem)), ps = new Set(pt.map(stem));
@@ -72,10 +88,10 @@
 
   const Q = L.qa = {
     add(cat, list) {
-      for (const [emotion, pats, ms, en] of list) {
+      for (const [emotion, pats, ms, en, flags] of list) {
         const p = String(pats).split('|').map(x => x.trim()).filter(Boolean).map(x => { const n = norm(x); return { n, t: toks(n), g: grams(n) }; });
         const EMO = { calm: 'neutral', proud: 'happy', angry: 'annoyed' };
-        entries.push({ id: cat + entries.length, cat, emotion: EMO[emotion] || emotion || 'happy', pats: p, ms: ms || [], en: en && en.length ? en : ms || [] });
+        entries.push({ id: cat + entries.length, cat, emotion: EMO[emotion] || emotion || 'happy', pats: p, ms: ms || [], en: en && en.length ? en : ms || [], offline: !!(flags && flags.offline) });
       }
     },
     count: () => entries.length,
@@ -88,7 +104,8 @@
       const qt = toks(qn), qg = grams(qn);
       if (qt.length > 12) return null;                        // permintaan panjang -> biar AI
       let best = null, bestS = 0;
-      for (const e of entries) for (const p of e.pats) { const s = score(qn, qt, qg, p); if (s > bestS) { bestS = s; best = e; } }
+      for (const e of entries) if (!(opts.online && e.offline)) for (const p of e.pats) {   // offline: jawapan 'bila ada internet, tanya…' hanya bila tiada internet
+        const s = score(qn, qt, qg, p, !!opts.online); if (s > bestS) { bestS = s; best = e; } }
       const min = opts.min || 0.62;
       if (!best || bestS < min) return opts.debug ? { score: bestS, id: best && best.id, miss: true } : null;
       const en = L.S.uiLang === 'en' ? !raw.split(' ').some(x => MS_HINT.has(x)) || isEnglish(raw) : isEnglish(raw);
