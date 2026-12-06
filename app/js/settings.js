@@ -84,6 +84,11 @@
       <div class="meter"><div><b>${u.live}</b>minit Live</div><div><b>${u.gemini}</b>soalan Gemini</div><div><b>${u.groq}</b>soalan Groq</div><div><b>${u.claude}</b>soalan Claude</div><div><b>${u.search}</b>carian</div><div><b>${u.offline || 0}</b>jawapan offline</div></div>
       ${isApk ? `<h3>Android</h3><div class="row-inline">${f.btn('btnBattery', 'Benarkan jalan di belakang (bateri)')}${f.btn('btnLauncher', 'Jadikan Lekir skrin utama')}${f.btn('btnAppInfo', 'Kebenaran app')}</div>
         <p class="note">Huawei: Settings › Apps › Launch › Lekir › "Manage manually", hidupkan ketiga-tiga suis.</p>` : ''}
+      <h3>Ujian suara &amp; bunyi</h3>
+      <p class="note">Untuk tahu masalah pada mic, bunyi atau AI. Buat ikut turutan. Keputusan juga masuk log diagnostik.</p>
+      <div class="row-inline">${f.btn('btnAtSpeaker', '1. Uji speaker / earbud')}${f.btn('btnAtRec', '2. Rakam 5 saat + main balik')}${f.btn('btnAtGoogle', '3. Uji Google dengar')}${f.btn('btnAtGemini', '4. Uji apa Gemini dengar')}</div>
+      <div id="atMeter" class="at-meter" hidden><div></div></div>
+      <div id="atOut" class="note at-out" hidden></div>
       <h3>Diagnostik</h3>
       <p class="note">Rekod masa Lekir (sambungan Live, berapa lama Gemini menjawab, panggilan internet, muat suara). Disimpan dalam phone 3 hari, kekal walaupun Lekir ditutup. Tiada kunci API atau isi perbualan penuh.</p>
       <div class="row-inline">${f.btn('btnDiagCopy', 'Salin log sesi ini')}${f.btn('btnDiagPrev', 'Salin log 3 hari')}${f.btn('btnDiagShow', 'Tunjuk 30 baris terakhir')}</div>

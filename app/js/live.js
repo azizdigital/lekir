@@ -2,23 +2,48 @@
 (function () {
   'use strict';
   const L = window.L;
-  const WORKLET = `
+  /* Penukar kadar ke 16 kHz dengan penapis low-pass (FIR windowed-sinc, potong 7 kHz).
+     Dulu sampel dibuang terus tanpa penapis: bunyi desir/kasar berlipat masuk ke suara dan Gemini salah dengar bahasa. */
+  const DOWN = `
+class Down {
+  constructor(rate){ this.ratio=rate/16000; this.acc=0; const N=this.N=Math.max(15,Math.round(this.ratio*12)|1), fc=7000/rate, m=(N-1)/2; this.h=new Float32Array(N); let s=0;
+    for(let i=0;i<N;i++){ const x=i-m, w=0.42-0.5*Math.cos(2*Math.PI*i/(N-1))+0.08*Math.cos(4*Math.PI*i/(N-1)); const v=(x===0?2*fc:Math.sin(2*Math.PI*fc*x)/(Math.PI*x))*w; this.h[i]=v; s+=v; }
+    for(let i=0;i<N;i++) this.h[i]/=s; this.r=new Float32Array(N); this.p=0; }
+  push(x, out){ const r=this.r, N=this.N; r[this.p]=x; this.p=(this.p+1)%N; this.acc+=1;
+    if(this.acc>=this.ratio){ this.acc-=this.ratio; let y=0, k=this.p; for(let i=0;i<N;i++){ y+=this.h[i]*r[k]; k=k+1===N?0:k+1; } y=Math.max(-1,Math.min(1,y)); out.push(y<0?y*0x8000:y*0x7FFF); } }
+}`;
+  const WORKLET = DOWN + `
 class Cap extends AudioWorkletProcessor {
-  constructor(){ super(); this.buf=[]; this.ratio=sampleRate/16000; this.acc=0; }
+  constructor(){ super(); this.buf=[]; this.d=new Down(sampleRate); }
   process(inputs){
     const ch = inputs[0] && inputs[0][0]; if(!ch) return true;
     let sum=0;
-    for(let i=0;i<ch.length;i++){ sum+=ch[i]*ch[i]; this.acc+=1; if(this.acc>=this.ratio){ this.acc-=this.ratio; const s=Math.max(-1,Math.min(1,ch[i])); this.buf.push(s<0?s*0x8000:s*0x7FFF); } }
+    for(let i=0;i<ch.length;i++){ sum+=ch[i]*ch[i]; this.d.push(ch[i], this.buf); }
     if(this.buf.length>=640){ const out=new Int16Array(this.buf); this.buf=[]; this.port.postMessage({pcm:out.buffer, rms:Math.sqrt(sum/ch.length)}, [out.buffer]); }
     return true;
   }
 }
 registerProcessor('lekir-cap', Cap);`;
+  /* untuk ujian mic dalam Settings dan laluan ScriptProcessor: penapis yang sama */
+  L.Down16k = new Function(DOWN + '; return Down;')();
 
   let ws = null, ac = null, micStream = null, node = null, src = null, analyser = null, outGain = null;
   let playEnd = 0, playHead = 0, sources = [], setupDone = false, lastActive = 0, idleTimer = 0, levelTimer = 0, startedAt = 0, videoTimer = 0, camOn = false, netTimer = 0;
   let userText = '', botText = '', state = 'closed';
 
+  /* Model 2.5 native audio "berfikir" dahulu secara lalai: itu punca jawapan lambat 5-11 s. Matikan.
+     3.1 Flash Live guna thinkingLevel (lalai minimal); 3.8 Live tidak terima tetapan berfikir langsung. */
+  function thinking(model) {
+    if (/2\.5/.test(model)) return { thinkingConfig: { thinkingBudget: 0 } };
+    if (/3\.1-flash-live/.test(model)) return { thinkingConfig: { thinkingLevel: 'minimal' } };
+    return {};
+  }
+  /* 3.8 Live: alat jadi tak segerak secara lalai; Lekir perlukan jawapan alat sebelum Gemini sambung bercakap */
+  const decls = (model) => /3\.8/.test(model) ? L.tools.declarations().map(d => Object.assign({ behavior: 'BLOCKING' }, d)) : L.tools.declarations();
+  /* Model audio teka bahasa sendiri: BM selalu disangka Parsi/Korea/Gujarat. Kunci bahasa jawapan. */
+  const LANG_RULE = () => L.S.uiLang === 'en'
+    ? '\nLANGUAGE RULE (strict): The owner is Malaysian and speaks English or Malaysian Malay. Reply in English by default; reply in Malaysian Malay only when the owner speaks Malay. NEVER reply in any other language (no Indonesian, Hindi, Gujarati, Arabic, Persian, Korean, Italian, Chinese) even if the audio sounds like it. If you are unsure what was said, say in English: "Sorry, I did not catch that. Could you say it again?"'
+    : '\nLANGUAGE RULE (strict): The owner is Malaysian and speaks Malaysian Malay (Bahasa Melayu) or English, often mixed. YOU MUST REPLY IN MALAYSIAN MALAY by default; reply in English only when the owner clearly speaks English. NEVER reply in any other language (no Indonesian, Hindi, Gujarati, Arabic, Persian, Korean, Italian, Chinese) even if the audio sounds like it: assume unclear audio is Malay. If you are unsure what was said, say: "Maaf, saya tak dengar jelas. Boleh ulang?"';
   function setState(s, extra) { state = s; L.emit('live', s, extra); }
   /* ukur kelewatan: bila awak berhenti bercakap -> bila Gemini mula menjawab */
   const B = () => L.busy || { set() {}, clear() {}, flash() {} }, D = (e, d) => L.diag && L.diag.mark(e, d);
@@ -73,12 +98,12 @@ registerProcessor('lekir-cap', Cap);`;
         D('live: soket terbuka', ((Date.now() - connT0) / 1000).toFixed(1) + ' s');
         const setup = {
           model: 'models/' + L.S.liveModel,
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: L.persona ? L.persona.liveVoice() : (L.S.liveVoice || 'Charon') } } } },
-          systemInstruction: { parts: [{ text: L.brain.systemPrompt('live') + (recent ? '\nRecent conversation:\n' + recent : '') + (opts.greeting ? '\nThe owner just called your name; greet briefly or answer.' : '') }] },
-          tools: [{ functionDeclarations: L.tools.declarations() }, { googleSearch: {} }],
+          generationConfig: Object.assign({ responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: L.persona ? L.persona.liveVoice() : (L.S.liveVoice || 'Charon') } } } }, thinking(L.S.liveModel)),
+          systemInstruction: { parts: [{ text: L.brain.systemPrompt('live') + LANG_RULE() + (recent ? '\nRecent conversation:\n' + recent : '') + (opts.greeting ? '\nThe owner just called your name; greet briefly or answer.' : '') }] },
+          tools: [{ functionDeclarations: decls(L.S.liveModel) }, { googleSearch: {} }],
           inputAudioTranscription: {}, outputAudioTranscription: {},
           /* kesan awak habis bercakap dengan cepat (jeda 500 ms) */
-          realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500, prefixPaddingMs: 200 } }
+          realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500, prefixPaddingMs: 200 } }
         };
         ws.send(JSON.stringify({ setup }));
       };
@@ -197,10 +222,10 @@ registerProcessor('lekir-cap', Cap);`;
       node.port.onmessage = (e) => { onPcm(e.data.pcm); onUserLevel(e.data.rms); if (e.data.rms > 0.04) lastActive = Date.now(); };
       src.connect(node); D('live: mic sedia', ((Date.now() - connT0) / 1000).toFixed(1) + ' s selepas mula');
     } catch (e) {
-      const sp = ac.createScriptProcessor(4096, 1, 1), ratio = ac.sampleRate / 16000; let acc = 0, out = [];
+      const sp = ac.createScriptProcessor(4096, 1, 1), down = new L.Down16k(ac.sampleRate); let out = [];
       sp.onaudioprocess = (ev) => {
         const ch = ev.inputBuffer.getChannelData(0);
-        for (let i = 0; i < ch.length; i++) { acc++; if (acc >= ratio) { acc -= ratio; const s = Math.max(-1, Math.min(1, ch[i])); out.push(s < 0 ? s * 0x8000 : s * 0x7FFF); } }
+        for (let i = 0; i < ch.length; i++) down.push(ch[i], out);
         let sq = 0; for (let i = 0; i < ch.length; i++) sq += ch[i] * ch[i]; onUserLevel(Math.sqrt(sq / ch.length));
         if (out.length >= 640) { const a = new Int16Array(out); out = []; onPcm(a.buffer); }
       };

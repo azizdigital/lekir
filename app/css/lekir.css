@@ -225,3 +225,8 @@ video.mirror { transform: scaleX(-1); }
 .qb-info { max-width: 340px; text-align: center; }
 .qb-deg { font-size: 40px; font-weight: 600; color: var(--eye); }
 #qiblaWhere { opacity: .85; margin-top: 4px; }
+
+/* ujian suara & bunyi */
+.at-meter { height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); margin-top: 10px; overflow: hidden; }
+.at-meter > div { height: 100%; width: 0; background: var(--accent, #8CFF1A); transition: width .1s; }
+.at-out { font-size: 13.5px; color: var(--fg, #e8ffe0); background: rgba(140,255,26,.06); border: 1px solid rgba(140,255,26,.25); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }

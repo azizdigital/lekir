@@ -44,7 +44,7 @@ final class AudioRoute {
     private boolean tapEnabled;
     private boolean fg = true, want = false, startedSco = false, modeSet = false;
     private long startAt = 0, lastTap = 0;
-    private int fails = 0;
+    private int fails = 0, drops = 0;
     private String state = "tiada";
     private MediaSession session;
 
@@ -171,7 +171,8 @@ final class AudioRoute {
             } else if (s == AudioManager.SCO_AUDIO_STATE_DISCONNECTED) {
                 boolean was = voiceToEarbud;
                 setVoice(false);
-                if (want) { fails++; state = "terputus"; startAt = 0; }
+                /* earbud/sistem tutup saluran: sambung semula segera (bukan tunggu 5 s), supaya mic tak bertukar-tukar */
+                if (want) { fails++; drops++; state = "terputus (" + drops + "x, mod " + am.getMode() + ")"; startAt = 0; h.postDelayed(() -> { AudioDeviceInfo d = btDevice(); if (want && d != null && !voiceToEarbud) startSco(d); }, 400); }
                 if (was || want) report("sco-off");
             } else if (s == AudioManager.SCO_AUDIO_STATE_ERROR) { fails++; state = "ralat Bluetooth"; report("sco-err"); }
         }

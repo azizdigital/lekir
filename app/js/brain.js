@@ -12,7 +12,7 @@
   let history = L.store.get('history', []);
   const saveHistory = () => { while (history.length > 20) history.shift(); while (history.length && history[0].role !== 'user') history.shift(); L.store.set('history', history); };
 
-  function context() {
+  function context(mode) {
     const now = new Date(), lines = [];
     lines.push(`Now: ${L.fmtDate(now)} ${L.fmtTime(now)} (${L.tz()}).`);
     if (L.S.cityLabel || L.S.city) lines.push(`Owner location: ${L.S.cityLabel || L.S.city}, Malaysia.`);
@@ -26,7 +26,7 @@
       lines.push(`PC hub "${L.link.hubName}" is connected.`);
       if (L.link.stats) lines.push(`PC: CPU ${L.link.stats.cpu}%, RAM ${L.link.stats.ram}%${L.link.stats.battery != null ? ', battery ' + L.link.stats.battery + '%' : ''}.`);
       if (L.link.media && L.link.media.title) lines.push(`Playing on PC: ${L.link.media.title}${L.link.media.artist ? ' - ' + L.link.media.artist : ''}.`);
-    } else lines.push('PC hub is NOT connected (PC tools unavailable).');
+    } else lines.push(mode === 'live' ? 'PC hub is not connected yet (it may connect during this conversation). If the owner asks for something on the PC or for Claude, still call the tool: it reports if the PC is unavailable.' : 'PC hub is NOT connected (PC tools unavailable).');
     if (L.deck) { const names = L.deck.names(); if (names.length) lines.push('Deck buttons: ' + names.join(', ') + '.'); }
     return lines.join('\n');
   }
@@ -42,7 +42,7 @@
       'Replies are spoken aloud: keep them short (1 to 3 sentences, about 60 words at most unless asked for detail), plain text, no markdown, no lists, no emoji, no URLs. Say numbers and times naturally.',
       'When asked to do something, acknowledge briefly ("Beres!", "Okay bos!") and say in one short sentence what you did.',
       'Only claim you did something (set a reminder, controlled the PC, sent an email) when the tool result says it worked.',
-      context()
+      context(mode)
     ];
     if (mode === 'classic') {
       base.push(`Start every reply with exactly one emotion tag from: ${EMO_TAGS.map(e => '[' + e + ']').join(' ')}.`);

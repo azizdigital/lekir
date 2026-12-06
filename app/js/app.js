@@ -260,6 +260,8 @@
   window.LekirNative.onEarbud = (kind, key) => {
     L.diag && L.diag.mark('earbud: ' + kind, key || '');
     if (!started) return;
+    /* Lekir baru dibuka oleh butang earbud: beri Hub masa bersambung dahulu supaya alat PC ada */
+    if (kind === 'voice' && key === 'start' && L.link && L.link.supported && !L.link.connected && L.S.hub && L.S.hub.token) { const t0 = Date.now(); const wait = () => (L.link.connected || Date.now() - t0 > 5000) ? window.LekirNative.onEarbud('voice', 'ready') : setTimeout(wait, 250); wait(); return; }
     if (U.alarmOn()) { U.stopAlarm(false); return; }
     if (U.confirmOpen()) return;   // jangan jawab "ya" tanpa sengaja (contoh: hantar emel)
     activity();
