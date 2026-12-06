@@ -62,16 +62,23 @@ class Whisper extends EventEmitter {
       const cfg = this.getCfg();
       if (!this.findBin()) {
         if (process.platform !== 'win32' && !cfg.whisper.binUrl) throw new Error('Muat turun automatik hanya untuk Windows. Letak laluan whisper-cli dalam tetapan.');
+        /* whisper.cpp v1.9.x tidak lagi terbitkan fail Windows: guna binaan Lekir sendiri (release "whisper-win"),
+           sandaran: cari release whisper.cpp lama yang masih ada whisper-bin-x64.zip */
         let url = cfg.whisper.binUrl;
         if (!url) {
-          progress('Mencari versi terkini whisper.cpp…');
-          const r = await fetch('https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest', { headers: { 'user-agent': 'LekirHub/1.0', accept: 'application/vnd.github+json' } });
-          if (!r.ok) throw new Error('Tak dapat semak GitHub (' + r.status + ')');
-          const rel = await r.json();
-          const assets = rel.assets || [];
-          const a = assets.find(x => /^whisper-bin-x64\.zip$/i.test(x.name)) || assets.find(x => /bin-x64\.zip$/i.test(x.name) && !/cublas|cuda|blas|vulkan/i.test(x.name)) || assets.find(x => /x64.*\.zip$/i.test(x.name));
-          if (!a) throw new Error('Fail Windows whisper.cpp tidak dijumpai dalam release ' + rel.tag_name);
-          url = a.browser_download_url;
+          progress('Mencari whisper.cpp untuk Windows…');
+          const H = { headers: { 'user-agent': 'LekirHub/1.0', accept: 'application/vnd.github+json' } };
+          const pick = assets => (assets || []).find(x => /^whisper-bin-x64\.zip$/i.test(x.name)) || (assets || []).find(x => /bin-x64\.zip$/i.test(x.name) && !/cublas|cuda|blas|vulkan/i.test(x.name));
+          try {
+            const r = await fetch('https://api.github.com/repos/azizdigital/lekir/releases/tags/whisper-win', H);
+            if (r.ok) { const a = pick((await r.json()).assets); if (a) url = a.browser_download_url; }
+          } catch (e) {}
+          if (!url) {
+            const r = await fetch('https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=15', H);
+            if (!r.ok) throw new Error('Tak dapat semak GitHub (' + r.status + ')');
+            for (const rel of await r.json()) { const a = pick(rel.assets); if (a) { url = a.browser_download_url; break; } }
+          }
+          if (!url) throw new Error('Fail Windows whisper.cpp tidak dijumpai. Muat turun whisper-bin-x64.zip dari github.com/azizdigital/lekir/releases/tag/whisper-win dan letak laluan whisper-cli.exe dalam tetapan.');
         }
         const zip = path.join(this.dir, 'whisper-bin.zip');
         await util.download(url, zip, p => progress(`Muat turun whisper.cpp ${p >= 0 ? p + '%' : ''}`));
