@@ -37,30 +37,51 @@
     if (!d || !Array.isArray(d.prayers)) throw new Error('prayer');
     L.store.set(key, d.prayers); return d.prayers;
   }
+  /* koordinat untuk kiraan dalam peranti: bandar (jika ada) atau titik wakil zon JAKIM */
+  P.coords = () => {
+    if (L.S.lat != null && L.S.lon != null && !L.S.prayerZoneManual) return { lat: +L.S.lat, lon: +L.S.lon, label: L.S.cityLabel || L.S.city || '' };
+    const z = L.solatKira && L.solatKira.zon(L.S.prayerZone);
+    if (z) return { lat: z[3], lon: z[4], label: z[2] };
+    if (L.S.lat != null && L.S.lon != null) return { lat: +L.S.lat, lon: +L.S.lon, label: L.S.cityLabel || L.S.city || '' };
+    return null;
+  };
+  /* sandaran tanpa internet: kira sendiri ikut kaedah JAKIM (beza 1 hingga 2 minit) */
+  function calcToday() {
+    const c = P.coords(); if (!c || !L.solatKira) return false;
+    const now = new Date(), o = L.solatKira.kira(now, c.lat, c.lon);
+    const MAP = { imsak: 'imsak', fajr: 'subuh', syuruk: 'syuruk', dhuhr: 'zohor', asr: 'asar', maghrib: 'maghrib', isha: 'isyak' };
+    P.today = ORDER.map(k => ({ key: k, name: (k === 'dhuhr' && now.getDay() === 5) ? 'Jumaat' : NAMES[k], at: o[MAP[k]].getTime() }));
+    P.zone = L.S.prayerZone || ''; P.hijri = ''; P.source = 'kira';
+    P.ready = true; P.status = 'ready'; P.loadedDay = now.getDate();
+    L.diag && L.diag.mark('solat', `kiraan dalam peranti (${c.lat.toFixed(3)}, ${c.lon.toFixed(3)})`);
+    L.emit('prayer', P.today);
+    return true;
+  }
   let loading = null, retryTimer = 0, retryMs = 30000;
   P.load = () => loading || (loading = load().finally(() => { loading = null; }));
   async function load() {
     clearTimeout(retryTimer);
     try {
       const zone = await resolveZone();
-      if (!zone) { P.status = (L.S.city || L.S.lat != null) ? 'offline' : 'nocity'; L.emit('prayer', P.today); if (P.status === 'offline') throw new Error('zone'); return; }
+      if (!zone) { P.status = (L.S.city || L.S.lat != null) ? 'offline' : 'nocity'; if (P.status === 'offline') throw new Error('zone'); L.emit('prayer', P.today); return; }
       P.zone = zone;
       const now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
       const list = await month(zone, y, m);
       const day = list.find(p => p.day === now.getDate()); if (!day) return;
       P.today = ORDER.filter(k => day[k]).map(k => ({ key: k, name: (k === 'dhuhr' && now.getDay() === 5) ? 'Jumaat' : NAMES[k], at: day[k] * 1000 }));
-      P.hijri = day.hijri || '';
+      P.hijri = day.hijri || ''; P.source = 'jakim';
       P.ready = true; P.status = 'ready'; retryMs = 30000; P.loadedDay = now.getDate(); L.emit('prayer', P.today);
       if (now.getDate() > 24) month(zone, m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1).catch(() => {});
     } catch (e) {
       console.warn('prayer', e);
-      if (!P.ready) { P.status = P.status === 'nocity' ? 'nocity' : 'offline'; L.emit('prayer', P.today); }
+      if (!P.ready || P.source === 'kira') { if (!calcToday() && !P.ready) { P.status = P.status === 'nocity' ? 'nocity' : 'offline'; L.emit('prayer', P.today); } }
       /* cuba lagi: 30 s, 1 min, 2 min ... paling lama 10 min */
       retryTimer = setTimeout(P.load, retryMs); retryMs = Math.min(retryMs * 2, 600000);
     }
   }
-  window.addEventListener('online', () => { if (!P.ready) { retryMs = 30000; P.load(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !P.ready) P.load(); });
+  const want = () => !P.ready || P.source === 'kira';   // masih guna kiraan: cuba dapatkan data rasmi
+  window.addEventListener('online', () => { if (want()) { retryMs = 30000; P.load(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && want()) P.load(); });
   P.next = () => {
     const now = Date.now();
     return P.today.find(p => p.at > now && p.key !== 'imsak' && p.key !== 'syuruk') || null;
@@ -70,6 +91,46 @@
     for (const p of P.today) if (p.at <= now && p.key !== 'imsak' && p.key !== 'syuruk') c = p;
     return c;
   };
+  /* ---------------- arah kiblat (kompas phone) ---------------- */
+  const Q = L.qibla = {
+    info() {
+      const c = P.coords(); if (!c || !L.solatKira) return null;
+      const deg = L.solatKira.arahKiblat(c.lat, c.lon);
+      return { deg, dir: L.solatKira.arahNama(deg), km: Math.round(L.solatKira.jarakKm(c.lat, c.lon)), place: c.label };
+    },
+    text() {
+      const q = Q.info(); if (!q) return 'Saya perlukan bandar awak dulu. Tetapkan di Settings.';
+      return `Arah kiblat${q.place ? ' dari ' + q.place.split(',')[0] : ''}: ${q.deg.toFixed(0)} darjah dari utara, ke arah ${q.dir}. Jarak ke Kaabah ${q.km.toLocaleString('ms-MY')} kilometer.`;
+    },
+    open() {
+      const q = Q.info(), v = L.$('qiblaView');
+      if (!L.$('qiblaTicks').childNodes.length) {
+        let t = ''; for (let i = 0; i < 72; i++) { const big = i % 18 === 0, mid = i % 2 === 0; t += `<line x1="0" y1="-118" x2="0" y2="${-118 + (big ? 14 : mid ? 8 : 5)}" transform="rotate(${i * 5})" stroke-opacity="${big ? .9 : .35}" stroke-width="${big ? 2.4 : 1.2}"/>`; }
+        L.$('qiblaTicks').innerHTML = t;
+      }
+      v.hidden = false;
+      if (!q) { L.$('qiblaDeg').textContent = '—'; L.$('qiblaWhere').textContent = L.t('Tetapkan bandar di Settings'); return; }
+      L.$('qiblaDeg').textContent = q.deg.toFixed(1) + '°';
+      L.$('qiblaWhere').textContent = L.t(`${q.dir} · ${q.km.toLocaleString('ms-MY')} km ke Kaabah`) + (q.place ? ' · ' + q.place : '');
+      L.$('qiblaNeedle').setAttribute('transform', `rotate(${q.deg})`); L.$('qiblaDial').removeAttribute('transform');
+      L.$('qiblaNote').textContent = L.t('Letak phone rata. Jauhkan dari besi/magnet. Jika jarum tak bergerak, halakan huruf U ke utara.');
+      heading = null; window.addEventListener('deviceorientationabsolute', onOri, true);
+      setTimeout(() => { if (heading == null && !v.hidden) L.$('qiblaNote').textContent = L.t('Kompas tidak dikesan. Halakan huruf U ke utara dengan kompas biasa; jarum hijau menunjukkan kiblat.'); }, 3500);
+    },
+    close() { L.$('qiblaView').hidden = true; window.removeEventListener('deviceorientationabsolute', onOri, true); }
+  };
+  let heading = null, buzzed = false;
+  function onOri(e) {
+    if (e.alpha == null) return;
+    const scr = (screen.orientation && screen.orientation.angle) || 0;
+    heading = (360 - e.alpha + scr) % 360;
+    const q = Q.info(); if (!q) return;
+    L.$('qiblaDial').setAttribute('transform', `rotate(${-heading})`);
+    const diff = ((q.deg - heading + 540) % 360) - 180, ok = Math.abs(diff) < 4;
+    L.$('qiblaSvg').classList.toggle('on-target', ok);
+    L.$('qiblaNote').textContent = ok ? L.t('Phone menghadap kiblat.') : L.t(`Pusing ${diff > 0 ? 'ke kanan' : 'ke kiri'} ${Math.abs(Math.round(diff))}°`);
+    if (ok && !buzzed && navigator.vibrate) { navigator.vibrate(40); buzzed = true; } if (!ok) buzzed = false;
+  }
   P.summary = () => P.today.filter(p => p.key !== 'imsak').map(p => `${p.name} ${L.fmtTime(new Date(p.at))}`).join(', ');
 
   /* peringatan sebelum waktu + bila masuk waktu */

@@ -56,6 +56,9 @@
         if (ctx.mode === 'live') { const ok = await L.live.sendFrame(true); return ok ? { ok: true, note: 'A camera frame was sent to you; describe what you see.' } : { ok: false, error: 'camera unavailable' }; }
         return { ok: true, needImage: true };
       } },
+    { name: 'qibla', description: 'Show the qibla (prayer direction) compass on screen and get the bearing from the owner\'s location. Use when asked about kiblat/qibla direction.',
+      parameters: obj({}, []),
+      run: async () => { L.qibla.open(); const q = L.qibla.info(); return q ? { ok: true, bearing_deg: Math.round(q.deg), direction: q.dir, distance_km: q.km, from: q.place } : { ok: false, error: 'no location set' }; } },
     { name: 'switch_camera', description: 'Switch which phone camera Lekir looks through when the owner asks (e.g. "use the back camera", "guna kamera depan"). back = rear camera to look at things/text, front = selfie camera facing the owner.',
       parameters: obj({ camera: S('STRING', 'back|front') }, ['camera']),
       run: async (a, ctx) => {

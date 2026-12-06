@@ -44,7 +44,7 @@
     followUp: true, speakTyped: true, rate: 1.0, pitch: 1.05, voiceURI: '',
     camera: true, gestures: true, mirror: false,
     city: 'Kuala Lumpur', lat: null, lon: null, cityLabel: '',
-    prayerZone: '', prayerBefore: 10, azan: true,
+    prayerZone: '', prayerZoneManual: false, prayerBefore: 10, azan: true,
     idleSec: 45, nightSleep: true, oledShift: true, dimIdle: true,
     brief: true,
     translateFrom: 'ms', translateTo: 'zh',

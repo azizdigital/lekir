@@ -135,6 +135,8 @@
       setTimeout(() => L.app.rebootMemory(), 60);
       return { text: '', emotion: 'surprised', silent: true };
     }
+    /* arah kiblat (kiraan dalam phone, tanpa internet) */
+    if (/\b(arah\s+)?kiblat\b|\bqibla\b|\bqiblah\b/.test(t)) { setTimeout(() => L.qibla.open(), 300); return { text: L.qibla.text(), emotion: 'happy' }; }
     /* kamera depan/belakang: "guna kamera belakang", "use the back camera", "tukar kamera"; "tengok belakang, ini apa?" terus ke AI */
     const CAM_BACK = /\b(?:(?:guna|pakai|tukar\s+ke|buka|on)\s+kamera\s+belakang|kamera\s+belakang|tengok\s+(?:guna\s+)?belakang|(?:use|switch\s+to|open)\s+(?:the\s+)?(?:back|rear)\s+camera|(?:back|rear)\s+camera)\b/;
     const CAM_FRONT = /\b(?:(?:guna|pakai|tukar\s+ke|buka|on)\s+kamera\s+depan|kamera\s+depan|(?:use|switch\s+to|open)\s+(?:the\s+)?(?:front|selfie)\s+camera|(?:front|selfie)\s+camera)\b/;

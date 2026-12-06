@@ -206,3 +206,22 @@ video.mirror { transform: scaleX(-1); }
 #busyBar .bb-bar.indet { width: 35% !important; animation: bbslide 1.1s ease-in-out infinite; }
 @keyframes bbslide { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
 .diag-pre { max-height: 220px; overflow: auto; font-size: 11px; line-height: 1.35; background: rgba(255,255,255,.04); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-word; }
+
+/* kiblat */
+#qiblaView { position: fixed; inset: 0; z-index: 26; background: rgba(2, 6, 4, .96); color: #e8f0ea; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 16px 16px; }
+#qiblaView[hidden] { display: none; }
+.qb-head { display: flex; align-items: center; justify-content: space-between; font-size: 18px; }
+.qb-head svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.qb-body { flex: 1; display: flex; align-items: center; justify-content: center; gap: 28px; flex-wrap: wrap; }
+#qiblaSvg { width: min(72vw, 62vh); height: min(72vw, 62vh); color: #e8f0ea; }
+.qb-ring { fill: rgba(255,255,255,.04); stroke: var(--eye-line, rgba(255,255,255,.2)); stroke-width: 2; }
+#qiblaTicks line { stroke: currentColor; }
+.qb-n, .qb-c { font-size: 16px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.qb-n { fill: #ff5a5a; } .qb-c { fill: currentColor; }
+.qb-needle { fill: var(--eye); stroke: #d9b55a; stroke-width: 1.2; }
+.qb-kaabah { fill: #111; stroke: #d9b55a; stroke-width: 2; } .qb-band { fill: #d9b55a; }
+.qb-top, .qb-hub { fill: #d9b55a; }
+#qiblaSvg.on-target .qb-ring { stroke: var(--eye); stroke-width: 4; }
+.qb-info { max-width: 340px; text-align: center; }
+.qb-deg { font-size: 40px; font-weight: 600; color: var(--eye); }
+#qiblaWhere { opacity: .85; margin-top: 4px; }

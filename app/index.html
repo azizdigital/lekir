@@ -21,6 +21,22 @@
   <div id="statusRight"><span id="hubChip" hidden></span><span id="clockSmall"></span></div>
 </div>
 
+<!-- arah kiblat -->
+<div id="qiblaView" aria-label="Arah kiblat" hidden>
+  <div class="qb-head"><b>Arah kiblat</b><button id="qiblaClose" class="ctl" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="qb-body">
+    <svg id="qiblaSvg" viewBox="-130 -130 260 260" role="img" aria-label="Kompas kiblat">
+      <circle r="124" class="qb-ring"/>
+      <g id="qiblaDial"><g id="qiblaTicks"></g>
+        <text class="qb-n" transform="translate(0 -92)">U</text><text class="qb-c" transform="translate(92 0)">T</text><text class="qb-c" transform="translate(0 92)">S</text><text class="qb-c" transform="translate(-92 0)">B</text>
+        <g id="qiblaNeedle"><path d="M0 -108 L9 -68 L3 -68 L3 0 L-3 0 L-3 -68 L-9 -68Z" class="qb-needle"/><rect x="-11" y="-132" width="22" height="22" rx="3" class="qb-kaabah"/><rect x="-11" y="-127" width="22" height="4" class="qb-band"/></g>
+      </g>
+      <path d="M0 -128 L7 -114 L-7 -114Z" class="qb-top"/><circle r="6" class="qb-hub"/>
+    </svg>
+    <div class="qb-info"><div id="qiblaDeg" class="qb-deg"></div><div id="qiblaWhere"></div><p id="qiblaNote" class="note"></p></div>
+  </div>
+</div>
+
 <!-- bar sibuk: muncul bila Lekir sedang memuat / menunggu -->
 <div id="busyBar" hidden><span class="bb-text"></span><div class="bb-track"><div class="bb-bar"></div></div></div>
 
@@ -37,7 +53,7 @@
     <div id="nextItems"></div>
   </div>
   <div class="clock-side card">
-    <div class="card-head"><span id="zoneLabel">Waktu solat</span><span>JAKIM</span></div>
+    <div class="card-head"><span id="zoneLabel">Waktu solat</span><span id="zoneSrc">JAKIM</span></div>
     <div id="nextPrayer" class="next-prayer"></div>
     <div id="prayerRows"></div>
   </div>
@@ -55,6 +71,7 @@
 <!-- menu -->
 <div id="menu" class="sheet-small" hidden>
   <button data-go="clock">Jam &amp; solat</button>
+  <button data-go="qibla">Kiblat</button>
   <button data-go="translate">Terjemah</button>
   <button data-go="apps">App saya</button>
   <button data-go="meeting">Mesyuarat</button>
@@ -138,6 +155,7 @@
 <script src="js/qa/chat.js"></script>
 <script src="js/qa/knowledge.js"></script>
 <script src="js/qa/lekir.js"></script>
+<script src="js/solat-kira.js"></script>
 <script src="js/prayer.js"></script>
 <script src="js/link.js"></script>
 <script src="js/camera.js"></script>

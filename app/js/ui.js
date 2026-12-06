@@ -29,6 +29,7 @@
       document.title = L.S.botName;
     },
     show(name) {
+      if (name === 'qibla') { $('menu').hidden = true; L.qibla.open(); return; }
       if (name === 'settings' && L.settingsUI) { L.settingsUI.render(); }
       ['deck', 'translate', 'apps', 'meeting', 'memory', 'settings'].forEach(s => $('scr-' + s).classList.toggle('on', s === name));
       $('menu').hidden = true;
@@ -85,6 +86,8 @@
       const w = L.weather.now;
       $('weatherLine').textContent = w ? `${w.temp}°C · ${w.desc} · hujan ${w.rain}% · ${w.place}` : '';
       $('zoneLabel').textContent = 'Waktu solat' + (L.prayer.zone ? ' · ' + L.prayer.zone : '');
+      $('zoneSrc').textContent = L.prayer.source === 'kira' ? 'Kiraan' : 'JAKIM';
+      $('zoneSrc').title = L.prayer.source === 'kira' ? L.t('Kiraan dalam phone (kaedah JAKIM, beza 1-2 minit). Data rasmi dimuat bila ada internet.') : '';
       const nx = L.prayer.next(), cur = L.prayer.current();
       $('nextPrayer').textContent = nx ? `${nx.name} dalam ${L.fmtDur(nx.at - Date.now())}` : (L.prayer.ready ? 'Selesai untuk hari ini' : L.prayer.status === 'nocity' ? 'Tetapkan bandar di Settings' : L.prayer.status === 'offline' ? 'Tiada internet · cuba lagi sekejap' : 'Memuatkan…');
       $('prayerRows').innerHTML = L.prayer.today.filter(p => p.key !== 'imsak').map(p => {
@@ -185,6 +188,7 @@
 
   /* ---------- pendengar acara ---------- */
   document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => U.show('home')));
+  $('qiblaClose').addEventListener('click', () => L.qibla.close());
   $('menu').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) U.show(g.dataset.go); });
   $('deckTabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { deckPage = +t.dataset.i; U.renderDeck(); } });
   let holdTimer = 0, holdFired = false;

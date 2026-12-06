@@ -38,7 +38,12 @@
     'Mula rakam mesyuarat? Pastikan semua peserta tahu mesyuarat ini dirakam.': 'Start recording the meeting? Make sure everyone knows it is being recorded.', 'Dibatalkan': 'Cancelled',
     'Rakaman bermula; transkrip di PC.': 'Recording started; transcript on the PC.', 'Rakaman bermula; disimpan dalam phone sehingga PC bersambung.': 'Recording started; kept on the phone until the PC connects.',
     'Tiada kunci Gemini untuk terjemah online': 'No Gemini key for online translation', 'Terjemah offline perlukan APK Lekir': 'Offline translation needs the Lekir APK', 'APK sahaja': 'APK only',
-    'Kamera tidak tersedia': 'Camera unavailable', 'Boleh potong cakap Lekir dengan suara (guna earphone sahaja; dengan speaker phone biar mati)': 'Interrupt Lekir by voice (earphones only; leave off on speaker phone)', 'Berfikir…': 'Thinking…', 'Menyambung ke Gemini…': 'Connecting to Gemini…', 'Menunggu jawapan Gemini…': 'Waiting for Gemini…', 'Gemini sedang dengar…': 'Gemini is listening…',
+    'Kamera tidak tersedia': 'Camera unavailable', 'Kiblat': 'Qibla', 'Arah kiblat': 'Qibla direction', 'Zon JAKIM': 'JAKIM zone', 'Kiraan': 'Calculated',
+    'Pilih sendiri jika zon automatik salah. Tanpa internet, Lekir kira waktu sendiri ikut kaedah JAKIM.': 'Pick manually if the automatic zone is wrong. Without internet, Lekir calculates times itself using the JAKIM method.',
+    'Kiraan dalam phone (kaedah JAKIM, beza 1-2 minit). Data rasmi dimuat bila ada internet.': 'Calculated on the phone (JAKIM method, 1-2 minutes difference). Official data loads when online.',
+    'Letak phone rata. Jauhkan dari besi/magnet. Jika jarum tak bergerak, halakan huruf U ke utara.': 'Hold the phone flat, away from metal/magnets. If the needle does not move, point the U to north.',
+    'Kompas tidak dikesan. Halakan huruf U ke utara dengan kompas biasa; jarum hijau menunjukkan kiblat.': 'No compass detected. Point the U to north using a normal compass; the green needle shows the qibla.',
+    'Phone menghadap kiblat.': 'The phone is facing the qibla.', 'Boleh potong cakap Lekir dengan suara (guna earphone sahaja; dengan speaker phone biar mati)': 'Interrupt Lekir by voice (earphones only; leave off on speaker phone)', 'Berfikir…': 'Thinking…', 'Menyambung ke Gemini…': 'Connecting to Gemini…', 'Menunggu jawapan Gemini…': 'Waiting for Gemini…', 'Gemini sedang dengar…': 'Gemini is listening…',
     'Tiada internet': 'No internet', 'Internet kembali': 'Internet is back', 'Muat turun model transkrip': 'Downloading transcript model', 'Kemas transkrip mesyuarat': 'Refining meeting transcript',
     'Diagnostik': 'Diagnostics', 'Salin log': 'Copy log', 'Tunjuk 30 baris terakhir': 'Show last 30 lines', 'Log disalin. Tampal dalam chat Claude.': 'Log copied. Paste it into the Claude chat.',
     'Tak dapat salin. Tekan "Tunjuk" dan ambil gambar skrin.': 'Could not copy. Tap "Show" and take a screenshot.',
@@ -123,6 +128,10 @@
 
   /* corak untuk teks yang ada nilai di dalamnya: [regex BM, ganti English] */
   const P = [
+    [/^Automatik ikut bandar(.*)$/, (m, z) => `Automatic from city${z}`],
+    [/^Pusing ke (kanan|kiri) (\d+)°$/, (m, d, n) => `Turn ${d === 'kanan' ? 'right' : 'left'} ${n}°`],
+    [/^(Utara|Timur Laut|Timur|Tenggara|Selatan|Barat Daya|Barat|Barat Laut) · ([\d,.]+) km ke Kaabah$/, (m, d, k) => `${({ 'Utara': 'North', 'Timur Laut': 'Northeast', 'Timur': 'East', 'Tenggara': 'Southeast', 'Selatan': 'South', 'Barat Daya': 'Southwest', 'Barat': 'West', 'Barat Laut': 'Northwest' })[d]} · ${k} km to the Kaaba`],
+    [/^Arah kiblat(?: dari (.+?))?: (\d+) darjah dari utara, ke arah (.+)\. Jarak ke Kaabah ([\d,.]+) kilometer\.$/, (m, p, d, dir, k) => `The qibla${p ? ' from ' + p : ''} is ${d} degrees from north, towards the ${({ 'Utara': 'north', 'Timur Laut': 'northeast', 'Timur': 'east', 'Tenggara': 'southeast', 'Selatan': 'south', 'Barat Daya': 'southwest', 'Barat': 'west', 'Barat Laut': 'northwest' })[dir] || dir}. The Kaaba is ${k} kilometres away.`],
     [/^Memuat suara offline (.+)…$/, (m, v) => `Loading offline voice ${v.replace('Bahasa Melayu', 'Malay').replace('lelaki', 'male').replace('perempuan', 'female')}…`],
     [/^Suara offline (.+) sedia$/, (m, v) => `Offline voice ${v.replace('Bahasa Melayu', 'Malay').replace('lelaki', 'male').replace('perempuan', 'female')} ready`],
     [/^Gemini jawab dalam (.+)$/, (m, v) => `Gemini answered in ${v}`], [/^Live sedia \((.+)\)$/, (m, v) => `Live ready (${v})`],

@@ -61,7 +61,9 @@
       ${f.sw('mirror', 'Terbalikkan arah pandangan')}
       <h3>Solat & cuaca</h3>
       ${f.text('city', 'Bandar', 'Untuk cuaca dan zon solat automatik.')}
-      ${f.text('prayerZone', 'Zon JAKIM (kosong = automatik)', 'Contoh: WLY01, SGR01, TRG03.')}
+      ${(() => { const Z = (L.solatKira && L.solatKira.ZON) || [], cur = L.S.prayerZoneManual ? L.S.prayerZone : '';
+        const groups = [...new Set(Z.map(z => z[1]))].map(n => `<optgroup label="${L.esc(n)}">${Z.filter(z => z[1] === n).map(z => `<option value="${z[0]}" ${cur === z[0] ? 'selected' : ''}>${z[0]} · ${L.esc(z[2])}</option>`).join('')}</optgroup>`).join('');
+        return `<div class="field"><label for="s-prayerZonePick">Zon JAKIM</label><select id="s-prayerZonePick" data-k="prayerZonePick"><option value="" ${cur ? '' : 'selected'}>Automatik ikut bandar${!cur && L.S.prayerZone ? ' (' + L.S.prayerZone + ')' : ''}</option>${groups}</select><small>Pilih sendiri jika zon automatik salah. Tanpa internet, Lekir kira waktu sendiri ikut kaedah JAKIM.</small></div>`; })()}
       ${f.num('prayerBefore', 'Peringatan sebelum waktu (minit, 0 = tiada)')}
       ${f.sw('azan', 'Mainkan azan bila masuk waktu')}
       <div class="row-inline"><label class="pill-btn ghost" style="display:flex;align-items:center">Pilih fail azan<input type="file" accept="audio/*" id="azanFile" hidden></label><label class="pill-btn ghost" style="display:flex;align-items:center">Fail azan Subuh<input type="file" accept="audio/*" id="azanSubuhFile" hidden></label></div>
@@ -109,8 +111,9 @@
     if (k === 'meetModel') render();
     if (k === 'persona' || k === 'voiceEngine') { L.persona.sync(); if (k === 'persona') { render(); if (L.live && L.live.active && L.live.active()) L.live.stop(); } }
     if (k === 'personaBritishName' || k === 'personaTacticalName') L.persona.sync();
-    if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.save(); L.weather.load(true); L.prayer.load(); }
+    if (k === 'city') { L.S.lat = L.S.lon = null; L.S.cityLabel = ''; L.S.prayerZone = ''; L.S.prayerZoneManual = false; L.save(); L.weather.load(true); L.prayer.load(); }
     if (k === 'prayerZone') L.prayer.load();
+    if (k === 'prayerZonePick') { const v = L.S.prayerZonePick; delete L.S.prayerZonePick; L.S.prayerZone = v; L.S.prayerZoneManual = !!v; L.save(); L.prayer.ready = false; L.prayer.load(); render(); }
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
     if (k === 'micMode' || k === 'botName' || k === 'mainMode') L.app.resumeListening('settings');
   }
