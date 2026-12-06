@@ -185,7 +185,8 @@ $('btnEditor').addEventListener('input', e => {
   const el = e.target, b = selBtn; if (!b) return;
   if (el.dataset.b === 'say') b.say = el.value.split(',').map(s => s.trim()).filter(Boolean);
   else if (el.dataset.b) b[el.dataset.b] = el.value;
-  else if (el.dataset.f) { b.action[el.dataset.f] = el.value; if (el.dataset.f === 'type' || el.dataset.f === 'req') { if (el.dataset.f === 'type') b.action = { type: el.value }; else b.action.data = {}; renderDeck(); keepShown(b); return; } }
+  /* tukar jenis: isi arahan lalai supaya pilihan yang dipapar dropdown memang disimpan */
+  else if (el.dataset.f) { b.action[el.dataset.f] = el.value; if (el.dataset.f === 'type' || el.dataset.f === 'req') { if (el.dataset.f === 'type') b.action = el.value === 'pc' ? { type: 'pc', cmd: Object.keys(PC_CMDS)[0] } : el.value === 'obs' ? { type: 'obs', req: Object.keys(OBS_REQ)[0], data: {} } : { type: el.value }; else b.action.data = {}; renderDeck(); keepShown(b); return; } }
   else if (el.dataset.d) { b.action.data = b.action.data || {}; b.action.data[el.dataset.d] = el.value; }
   if (el.dataset.b === 'icon' || el.dataset.b === 'label') { const sel = document.activeElement === el; const pos = el.selectionStart; renderDeckGridOnly(); if (sel) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (x) {} } }
 });

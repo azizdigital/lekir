@@ -72,7 +72,7 @@
     [/^([✓○]) whisper\.cpp (ada|belum dipasang) · ([✓○]) model (\S+) (ada|belum dimuat turun)$/, (m, a, b, c, n, d) => `${a} whisper.cpp ${b === 'ada' ? 'installed' : 'not installed'} · ${c} model ${n} ${d === 'ada' ? 'ready' : 'not downloaded'}`],
     [/^Sedang merakam: (.+)$/, 'Recording now: $1'],
     [/^Claude Code sedang ubah (.+)…$/, 'Claude Code is changing $1…'], [/^Claude Code selesai dengan (.+)$/, 'Claude Code finished with $1'],
-    [/^Kebenaran "(.+)" dimatikan di Hub(?: PC)?$/, 'Permission "$1" is turned off in the hub'],
+    [/^Kebenaran "(.+)" dimatikan di Hub(?: PC)?$/, (m, k) => `Permission "${({ 'tutup PC': 'shut down PC', 'restart PC': 'restart PC', 'menaip di PC': 'typing on the PC', 'tekan kekunci di PC': 'pressing keys on the PC', 'buka app': 'open apps', 'buka laman': 'open websites', 'kunci PC': 'lock PC', 'tangkap skrin': 'screenshot', mic: 'mic', volume: 'volume', muzik: 'music' })[k] || k}" is turned off in the hub`],
     [/^Hari bekerja (\d\d:\d\d)$/, 'Weekdays $1'], [/^Setiap hari (\d\d:\d\d)$/, 'Every day $1'], [/^Hujung minggu (\d\d:\d\d)$/, 'Weekends $1'],
     [/^Terakhir: (.+)$/, 'Last: $1'],
     [/^Muat turun whisper\.cpp ?(\d+%)?$/, (m, p) => `Downloading whisper.cpp ${p || ''}`.trim()], [/^Siap: (\d+) segmen$/, 'Done: $1 segments'],
