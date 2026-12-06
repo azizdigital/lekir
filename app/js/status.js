@@ -66,4 +66,28 @@
   window.addEventListener('online', () => { D.mark('internet', 'online ' + net()); B.clear('net'); B.flash('net-ok', 'Internet kembali'); });
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => D.mark('rangkaian', net()));
   D.mark('mula', `${L.version} ${net()}`);
+
+  /* ---------------- ukuran prestasi (setiap 20 s) ----------------
+     fps   = bingkai sesaat sebenar (muka HUD);  lag = kelewatan maksimum JavaScript (ms);
+     heap  = memori JavaScript;  RAM bebas / native / haba / suhu bateri dari Android */
+  let frames = 0, lagMax = 0, last = performance.now();
+  const raf = () => { frames++; requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  setInterval(() => { const n = performance.now(), lag = n - last - 100; if (lag > lagMax) lagMax = lag; last = n; }, 100);
+  let t0 = performance.now();
+  setInterval(() => {
+    const n = performance.now(), fps = Math.round(frames * 1000 / (n - t0)); frames = 0; t0 = n;
+    const parts = [`fps ${fps}`, `lag maks ${Math.round(lagMax)} ms`];
+    lagMax = 0;
+    if (performance.memory) parts.push(`heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB`);
+    try {
+      const p = L.native && L.native.perfInfo ? JSON.parse(L.native.perfInfo() || '{}') : {};
+      if (p.availMB != null) parts.push(`RAM bebas ${p.availMB}/${p.totalMB} MB${p.lowMem ? ' (RENDAH)' : ''}`, `native ${p.nativeMB} MB`);
+      if (p.thermal != null) parts.push(`haba ${['normal', 'ringan', 'sederhana', 'TERUK', 'KRITIKAL', 'KECEMASAN', 'TUTUP'][p.thermal] || p.thermal}`);
+      if (p.battTempC != null) parts.push(`bateri ${p.battTempC}°C${p.charging ? ' (cas)' : ''}`);
+    } catch (e) {}
+    const extra = [];
+    if (L.S.camera || L.S.gestures) extra.push('kamera ' + (L.camera && L.camera.running && L.camera.running() ? 'hidup' : 'mati'));
+    if (L.live && L.live.active && L.live.active()) extra.push('Live aktif');
+    D.mark('prestasi', parts.concat(extra).join(' · '));
+  }, 20000);
 })();

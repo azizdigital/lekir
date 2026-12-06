@@ -103,10 +103,11 @@
       wakeHeard = false;
       L.stt.start({
         lang: L.S.lang, purpose: 'wake',
-        onPartial: (t) => { if (!wakeHeard && L.wake.find(t) >= 0) { wakeHeard = true; activity(); L.sound.chirp('wake'); F.setEmotion('surprised', 700); U.status('listen', 'Ya?'); } },
+        onPartial: (t) => { if (!wakeHeard && L.wake.find(t) >= 0) { wakeHeard = true; L.diag && L.diag.mark('wake: dengar (separa)', t.slice(0, 40)); activity(); L.sound.chirp('wake'); F.setEmotion('surprised', 700); U.status('listen', 'Ya?'); } },
         onError: (e) => { if (e === 'not-allowed' || e === 'service-not-allowed') { U.toast('Mikrofon tidak dibenarkan'); paused.add('mic'); } else if (e !== 'no-speech' && e !== 'aborted') recErrors++; },
         onEnd: (t) => {
           const idx = t ? L.wake.find(t) : -1;
+          if (idx >= 0 || wakeHeard) L.diag && L.diag.mark('wake: ayat tamat', (t || '').slice(0, 40));
           if (idx >= 0 || wakeHeard) { recErrors = 0; onWake(idx >= 0 ? L.wake.rest(t, idx) : ''); }
           else { wakeTimer = setTimeout(scheduleWake, Math.min(300 + recErrors * 1000, 8000)); }
         }
@@ -114,7 +115,8 @@
     }, 250);
   }
   async function onWake(rest) {
-    if (!(await L.link.claimWake())) { scheduleWake(); return; }
+    const t0 = Date.now(); const mine = await L.link.claimWake(); L.diag && L.diag.mark('wake: semak peranti lain', ((Date.now() - t0) / 1000).toFixed(2) + ' s');
+    if (!mine) { scheduleWake(); return; }
     startConversation(rest);
   }
 
@@ -131,6 +133,7 @@
   }
   async function startConversation(firstText) {
     if (firstText && L.brain.isActivate(firstText)) return activate();
+    L.diag && L.diag.mark('mula perbualan', L.S.mainMode + (firstText ? ' · ' + firstText.slice(0, 30) : ''));
     activity(); L.stt.stop(); clearTimeout(wakeTimer);
     const brief = L.tasks.briefIfNeeded();
     if (brief) { mode = 'talk'; refreshStatus(); F.setEmotion('happy', 4000); U.bubble('', brief); await L.tts.speak(brief); U.bubble(null, null, 3000); }

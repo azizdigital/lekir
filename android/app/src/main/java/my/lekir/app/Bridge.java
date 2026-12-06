@@ -75,6 +75,27 @@ public class Bridge {
         catch (Exception e) { return "{}"; }
     }
 
+    /** ukuran prestasi untuk log diagnostik: memori, haba, CPU */
+    @JavascriptInterface public String perfInfo() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) act.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
+            Runtime rt = Runtime.getRuntime();
+            JSONObject o = new JSONObject()
+                .put("availMB", mi.availMem / 1048576).put("totalMB", mi.totalMem / 1048576).put("lowMem", mi.lowMemory)
+                .put("nativeMB", android.os.Debug.getNativeHeapAllocatedSize() / 1048576)
+                .put("javaMB", (rt.totalMemory() - rt.freeMemory()) / 1048576)
+                .put("cpus", rt.availableProcessors());
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.os.PowerManager pm = (android.os.PowerManager) act.getSystemService(android.content.Context.POWER_SERVICE);
+                o.put("thermal", pm.getCurrentThermalStatus());
+            }
+            android.content.Intent b = act.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) o.put("battTempC", b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0).put("charging", b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0);
+            return o.toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
     /* ---------- suara ---------- */
     @JavascriptInterface public void startListening(String lang, int token, boolean wake, boolean preferOffline) { main.post(() -> speech.start(lang, token, wake, preferOffline)); }
     @JavascriptInterface public void stopListening() { main.post(speech::stop); }

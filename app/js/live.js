@@ -43,8 +43,10 @@ registerProcessor('lekir-cap', Cap);`;
       }
     }
   }
+  let greeted = false;
   function onFirstAudio() {
     if (!firstAudio) return; firstAudio = false;
+    if (!greeted) { greeted = true; D('live: suara pertama Gemini', ((Date.now() - connT0) / 1000).toFixed(1) + ' s selepas mula'); }
     clearTimeout(waitTimer); B().clear('liveWait');
     if (userStop) { const s = ((Date.now() - userStop) / 1000).toFixed(1); D('live: Gemini mula jawab', s + ' s'); B().flash('liveDone', `Gemini jawab dalam ${s} s`); userStop = 0; }
   }
@@ -57,7 +59,7 @@ registerProcessor('lekir-cap', Cap);`;
       if (LV.active()) return;
       if (!L.S.geminiKey) { L.emit('liveError', 'nokey'); return; }
       setState('connecting'); userText = ''; botText = ''; setupDone = false;
-      connT0 = Date.now(); sentBytes = 0; D('live: menyambung', L.S.liveModel); B().set('live', 'Menyambung ke Gemini…');
+      connT0 = Date.now(); sentBytes = 0; greeted = false; D('live: menyambung', L.S.liveModel); B().set('live', 'Menyambung ke Gemini…');
       /* hentikan suara mod biasa & jeda pemuatan model suara offline: CPU untuk audio Live */
       try { L.tts.stop(); if (L.native && L.native.voiceBusy) L.native.voiceBusy(true); } catch (e) {}
       try { ac = L.sound.unlock(); if (ac.state === 'suspended') await ac.resume(); } catch (e) {}
@@ -65,6 +67,7 @@ registerProcessor('lekir-cap', Cap);`;
       try { ws = new WebSocket(url); } catch (e) { fail('connect'); return; }
       const recent = L.brain.history().slice(-8).map(m => `${m.role === 'user' ? 'Owner' : 'You'}: ${m.content.replace(/^\[\w+\]\s*/, '')}`).join('\n');
       ws.onopen = () => {
+        D('live: soket terbuka', ((Date.now() - connT0) / 1000).toFixed(1) + ' s');
         const setup = {
           model: 'models/' + L.S.liveModel,
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: L.persona ? L.persona.liveVoice() : (L.S.liveVoice || 'Charon') } } } },
@@ -179,7 +182,7 @@ registerProcessor('lekir-cap', Cap);`;
       await ac.audioWorklet.addModule(url);
       node = new AudioWorkletNode(ac, 'lekir-cap');
       node.port.onmessage = (e) => { onPcm(e.data.pcm); onUserLevel(e.data.rms); if (e.data.rms > 0.04) lastActive = Date.now(); };
-      src.connect(node);
+      src.connect(node); D('live: mic sedia', ((Date.now() - connT0) / 1000).toFixed(1) + ' s selepas mula');
     } catch (e) {
       const sp = ac.createScriptProcessor(4096, 1, 1), ratio = ac.sampleRate / 16000; let acc = 0, out = [];
       sp.onaudioprocess = (ev) => {
