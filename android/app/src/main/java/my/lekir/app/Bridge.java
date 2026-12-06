@@ -31,6 +31,7 @@ public class Bridge {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newCachedThreadPool();
     private final SpeechHelper speech;
+    private final WakeSpotter kws;
     private final TtsHelper tts;
     private final LinkClient link;
     private final TranslateHelper translate;
@@ -41,6 +42,7 @@ public class Bridge {
     Bridge(MainActivity act) {
         this.act = act;
         this.speech = new SpeechHelper(act);
+        this.kws = new WakeSpotter(act);
         this.tts = new TtsHelper(act);
         this.link = new LinkClient(act);
         this.translate = new TranslateHelper(act);
@@ -48,7 +50,7 @@ public class Bridge {
         this.meetings = new MeetingStore(act);
     }
 
-    void shutdown() { speech.destroy(); tts.shutdown(); link.close(); translate.close(); whisper.shutdown(); io.shutdownNow(); }
+    void shutdown() { kws.shutdown(); speech.destroy(); tts.shutdown(); link.close(); translate.close(); whisper.shutdown(); io.shutdownNow(); }
 
     /* ---------- transkrip mesyuarat offline (whisper.cpp) ---------- */
     /* earbud Bluetooth: mod "auto" | "off"; tap earbud panggil Lekir */
@@ -102,8 +104,15 @@ public class Bridge {
     }
 
     /* ---------- suara ---------- */
-    @JavascriptInterface public void startListening(String lang, int token, boolean wake, boolean preferOffline) { main.post(() -> speech.start(lang, token, wake, preferOffline)); }
-    @JavascriptInterface public void stopListening() { main.post(speech::stop); }
+    @JavascriptInterface public void startListening(String lang, int token, boolean wake, boolean preferOffline) { kws.stop(); main.post(() -> speech.start(lang, token, wake, preferOffline)); }
+    /* hentikan KEDUA-DUA pengecam: wake word offline dilepaskan serta-merta (join) supaya mic bebas untuk Live / Google */
+    @JavascriptInterface public void stopListening() { kws.stop(); main.post(speech::stop); }
+    /* wake word offline (sherpa-onnx KWS) */
+    @JavascriptInterface public boolean kwsAvailable() { return kws.available(); }
+    @JavascriptInterface public void kwsStart(int token, String extra, double threshold) { main.post(speech::stop); kws.start(token, extra, (float) threshold); }
+    @JavascriptInterface public String kwsProbe() { return kws.probe(); }
+    @JavascriptInterface public void kwsRecord(String id, double seconds) { kws.record(id, seconds); }
+    @JavascriptInterface public void kwsScan(String id, String keywords, double threshold) { kws.scan(id, keywords, (float) threshold); }
     /** pengecam suara tersangkut: musnahkan dan cipta semula */
     @JavascriptInterface public void resetSpeech() { main.post(speech::destroy); }
     /** sebab app dibuka semula kali lepas (beku / ranap / memori), sekali baca */

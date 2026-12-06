@@ -12,6 +12,8 @@ Pemilik: azizdigital (Malaysia, BM + English). Jawab dalam Bahasa Melayu santai 
 - Earbud Bluetooth: `AudioRoute.java` (saluran SCO bila earbud bersambung + MediaSession untuk tap earbud → `LekirNative.onEarbud`; `onAudioRoute` untuk status). Suara Lekir ikut `AudioRoute.voiceToEarbud` (usage panggilan). Kebenaran BLUETOOTH/BLUETOOTH_CONNECT wajib: tanpanya WebView paksa speaker phone dalam Mod Live.
 - Mod Live (`live.js`): mic diturunkan ke 16 kHz dengan penapis FIR (`L.Down16k`); jangan buang penapis (tanpanya Gemini salah dengar bahasa). Model 2.5 native audio: `thinkingBudget: 0` wajib (lalai berfikir = lambat 5–11 s). Arahan bahasa ketat (`LANG_RULE`).
 - Ujian suara & bunyi di Settings: `app/js/audiotest.js` (speaker/earbud, rakam + main balik 16 kHz, Google STT, Gemini transkrip).
+- Wake word offline: `WakeSpotter.java` + kelas `com.k2fsa.sherpa.onnx.KeywordSpotter*`/`Online*` (salinan KeywordSpotter.kt v1.13.8). Model gigaspeech KWS 3.3M dibungkus oleh `scripts/kws/fetch-kws.sh`; sebutan dalam `scripts/kws/keywords.txt` & `probe.txt` (token BPE model itu). `L.stt.wakeEngine()` pilih offline/Google; "Ajar sebutan" di Settings simpan `wakeExtra`. Ujian: `.github/workflows/kws-test.yml`. Mic KWS mesti dilepaskan (`stopListening` join) sebelum Live/Google guna mic.
+- Ketahanan: pengawal mod dalam `app.js` (listen/think/talk tersangkut), `sound.stopAudio` sentiasa panggil onEnd (jeda azan dilepaskan), `CrashSaver.java` + `window.onerror` ke log diagnostik, `SpeechHelper.restoreVolume` pulihkan bunyi jika app mati semasa senyap.
 - Persona (`L.persona` dalam `speech.js`) ialah gaya asli. Jangan tiru suara/watak sebenar (pelakon, watak filem).
 
 ## Peraturan

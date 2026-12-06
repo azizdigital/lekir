@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         current = this;
+        /* perekod ranap: simpan sebab app tutup sendiri, ditunjuk dalam log diagnostik bila dibuka semula */
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        if (!(prev instanceof CrashSaver)) Thread.setDefaultUncaughtExceptionHandler(new CrashSaver(getApplicationContext(), prev));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
 

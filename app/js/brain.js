@@ -9,7 +9,9 @@
     tenang: 'You are calm, polite and gentle, like a thoughtful personal assistant.',
     nakal: 'You are cheeky and witty, tease the owner a little (never mean) with playful comebacks, but always help properly.'
   };
-  let history = L.store.get('history', []);
+  /* BM/English guna huruf Latin; teks yang kebanyakannya tulisan lain = Gemini salah dengar */
+  const latinish = (s) => { const letters = String(s || '').match(/\p{L}/gu) || []; if (!letters.length) return true; const lat = String(s).match(/[A-Za-z\u00C0-\u024F]/g) || []; return lat.length / letters.length >= 0.8; };
+  let history = L.store.get('history', []).filter(m => m && latinish(m.content));
   const saveHistory = () => { while (history.length > 20) history.shift(); while (history.length && history[0].role !== 'user') history.shift(); L.store.set('history', history); };
 
   function context(mode) {
@@ -247,7 +249,7 @@
     activationLine, isActivate: t => ACTIVATE.test(String(t || '').toLowerCase().trim()),
     history: () => history.slice(),
     clear() { history = []; saveHistory(); },
-    systemPrompt, context, local, friendly,
+    systemPrompt, context, local, friendly, latinish,
     async claude(question) {
       const sys = systemPrompt('tool') + '\nAnswer the question thoroughly but concisely in the owner\'s language. Plain text.';
       const t = await claudeRaw([{ role: 'user', content: question }], sys, null);

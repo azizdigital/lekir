@@ -49,6 +49,8 @@
       ${isApk ? f.sel('voiceEngine', 'Suara mod biasa', [['lekir', L.persona.offlineReady() ? 'Dalam Lekir (offline, BM + English)' : 'Dalam Lekir (tiada dalam APK ini)'], ['google', 'Enjin Android (Google)']]) : ''}
       ${f.num('liveIdleSec', 'Tutup sesi Live selepas senyap (saat)')}
       ${f.sel('micMode', 'Mikrofon', [['wake', 'Wake word (panggil nama)'], ['ptt', 'Tekan untuk cakap sahaja'], ['open', 'Dengar terus (tanpa nama)']])}
+      ${isApk && L.stt.kwsAvailable() ? f.sel('wakeEngine', 'Enjin wake word', [['auto', 'Offline: dengar tanpa henti, tanpa internet'], ['google', 'Google (online)']]) : ''}
+      ${isApk && L.stt.kwsAvailable() && L.S.wakeEngine !== 'google' ? f.sel('wakeSens', 'Kepekaan wake word', [['low', 'Rendah (kurang salah dengar)'], ['mid', 'Sederhana'], ['high', 'Tinggi (lebih mudah dengar)']]) + f.btn('btnWakeCal', 'Ajar sebutan "Lekir" (1 minit)') + `<p class="note" id="wakeCalNote">${wakeNote()}</p><div id="wakeCalOut" class="note at-out" hidden></div>` : ''}
       ${isApk ? f.sel('audioRoute', 'Earbud Bluetooth', [['auto', 'Auto: mic + suara di earbud bila bersambung'], ['off', 'Matikan (ikut Android)']]) : ''}
       ${isApk ? f.sw('earbudTap', 'Tap earbud = panggil / hentikan Lekir') : ''}
       ${isApk ? `<p class="note" id="earbudNote">${earbudNote()}</p>` : ''}
@@ -125,7 +127,15 @@
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
     if (k === 'micMode' || k === 'botName' || k === 'mainMode') L.app.resumeListening('settings');
     if (k === 'audioRoute' || k === 'earbudTap') L.earbud && L.earbud.sync();
+    if (k === 'wakeEngine') render();
   }
+  function wakeNote() {
+    const c = L.S.wakeCal;
+    if (L.stt.wakeEngine() !== 'offline') return L.t('Sekarang guna Google.');
+    if (!c) return L.t('Belum diajar. Tekan "Ajar sebutan" supaya Lekir kenal cara awak sebut namanya.');
+    return L.t('Sudah diajar') + `: ${c.found}/${c.of} ` + L.t('dikesan') + ` · ${new Date(c.at).toLocaleDateString()}`;
+  }
+  L.on('wakeCal', () => { const n = document.getElementById('wakeCalNote'); if (n) n.textContent = wakeNote(); const s = document.querySelector('[data-k="wakeSens"]'); if (s) s.value = L.S.wakeSens; });
   function earbudNote() {
     const s = (L.earbud && L.earbud.info) || {};
     if (s.perm === false) return L.t('Benarkan "Peranti berdekatan" untuk Lekir di setting Android.');

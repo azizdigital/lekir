@@ -1,0 +1,30 @@
+name: Ujian wake word offline
+# Kelas Java Lekir (salinan KeywordSpotter.kt) + libsherpa-onnx-jni.so sebenar: "Lekir" dijana oleh suara offline, kemudian dikesan.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scripts/kws/**', '.github/workflows/kws-test.yml', 'android/app/src/main/java/com/k2fsa/**']
+permissions:
+  contents: read
+jobs:
+  kws:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Model
+        run: |
+          scripts/tts/fetch-voices.sh /tmp/voices
+          scripts/kws/fetch-kws.sh /tmp/kws
+      - name: JNI sebenar
+        run: |
+          V=1.13.8
+          curl -fsSL --retry 3 -o /tmp/jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$V/sherpa-onnx-v$V-linux-x64-jni.tar.bz2
+          mkdir -p /tmp/jni && tar xjf /tmp/jni.tar.bz2 -C /tmp/jni
+          LIB=$(dirname "$(find /tmp/jni -name 'libsherpa-onnx-jni.so' | head -1)")
+          mkdir -p /tmp/cls
+          javac -d /tmp/cls android/app/src/main/java/com/k2fsa/sherpa/onnx/*.java scripts/kws/HostKwsTest.java scripts/tts/stub/android/content/res/AssetManager.java
+          LD_LIBRARY_PATH=$LIB java -Djava.library.path=$LIB -cp /tmp/cls my.lekir.app.HostKwsTest /tmp/voices /tmp/kws 2>&1 | grep -v 'Config(' 
+          test "${PIPESTATUS[0]}" = 0

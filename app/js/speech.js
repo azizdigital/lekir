@@ -36,14 +36,33 @@
   L.persona.sync();
 
   /* ---------------- STT ---------------- */
-  let rec = null, token = 0, cur = null, nativeFinal = '';
+  let rec = null, token = 0, cur = null, nativeFinal = '', kwsFails = 0;
+  /* wake word offline (sherpa-onnx dalam APK): dengar "Lekir" tanpa henti, tanpa internet, tanpa "beep" */
+  const KWS_THR = { low: 0.30, mid: 0.22, high: 0.15 };
+  const kwsAvail = (() => { let v = null; return () => { if (v === null) { try { v = !!(L.native && L.native.kwsAvailable && L.native.kwsAvailable()); } catch (e) { v = false; } } return v; }; })();
   const STT = L.stt = {
     available: !!(L.native || WebRec),
     active: () => !!cur,
+    /* true bila wake word sedang guna enjin offline (dengar berterusan: pengawal "tersangkut 20 s" tak berkenaan) */
+    continuous: () => !!(cur && cur.kws),
+    kwsAvailable: kwsAvail,
+    kwsThreshold: () => KWS_THR[L.S.wakeSens] || KWS_THR.mid,
+    wakeEngine() {
+      if (!kwsAvail() || L.S.wakeEngine === 'google' || kwsFails >= 3) return 'google';
+      if (L.normalize(L.S.botName || 'Lekir').replace(/\s/g, '') !== 'lekir') return 'google';   // model hanya kenal "Lekir"
+      return 'offline';
+    },
     start(opts) {
       STT.stop();
       const my = ++token; cur = Object.assign({ token: my }, opts);
       nativeFinal = '';
+      if (L.native && opts.purpose === 'wake' && STT.wakeEngine() === 'offline') {
+        cur.kws = true;
+        const onErr = cur.onError; cur.onError = (e) => { kwsFails++; L.diag && L.diag.mark('wake offline: ralat', e + ' (' + kwsFails + ')'); if (kwsFails >= 3) L.diag && L.diag.mark('wake offline: tukar ke Google untuk sesi ini'); onErr && onErr(e); };
+        const onEnd = cur.onEnd; cur.onEnd = (t) => { if (t) kwsFails = 0; onEnd && onEnd(t); };
+        try { L.native.kwsStart(my, L.S.wakeExtra || '', STT.kwsThreshold()); } catch (e) { fail(my, 'native'); }
+        return my;
+      }
       if (L.native) {
         try { L.native.startListening(opts.lang || L.S.lang, my, opts.purpose === 'wake', !!opts.preferOffline); }
         catch (e) { fail(my, 'native'); }

@@ -104,8 +104,8 @@
       wakeHeard = false; wakeSince = Date.now();
       L.stt.start({
         lang: L.S.lang, purpose: 'wake',
-        onPartial: (t) => { if (!wakeHeard && L.wake.find(t) >= 0) { wakeHeard = true; L.diag && L.diag.mark('wake: dengar (separa)', t.slice(0, 40)); activity(); L.sound.chirp('wake'); F.setEmotion('surprised', 700); U.status('listen', 'Ya?'); } },
-        onError: (e) => { if (e === 'not-allowed' || e === 'service-not-allowed') { U.toast('Mikrofon tidak dibenarkan'); paused.add('mic'); } else if (e !== 'no-speech' && e !== 'aborted') { recErrors++; L.diag && L.diag.mark('wake: ralat', e + ' (' + recErrors + ')'); } },
+        onPartial: (t) => { if (!wakeHeard && L.wake.find(t) >= 0) { wakeHeard = true; L.diag && L.diag.mark('wake: dengar (separa)', t.slice(0, 40)); activity(); F.setEmotion('surprised', 700); U.status('listen', 'Ya?'); } },   /* "ding" dimainkan selepas pengecam berhenti (semasa mendengar, bunyi media disenyapkan) */
+        onError: (e) => { if (e === 'not-allowed' || e === 'service-not-allowed') { U.toast('Mikrofon tidak dibenarkan'); paused.add('mic'); L.diag && L.diag.mark('wake: mic tidak dibenarkan, cuba semula 30 s'); setTimeout(() => { paused.delete('mic'); scheduleWake(); }, 30000); } else if (e !== 'no-speech' && e !== 'aborted') { recErrors++; L.diag && L.diag.mark('wake: ralat', e + ' (' + recErrors + ')'); } },
         onEnd: (t) => {
           const idx = t ? L.wake.find(t) : -1;
           if (idx >= 0 || wakeHeard) L.diag && L.diag.mark('wake: ayat tamat', (t || '').slice(0, 40));
@@ -118,6 +118,7 @@
   async function onWake(rest) {
     const t0 = Date.now(); const mine = await L.link.claimWake(); L.diag && L.diag.mark('wake: semak peranti lain', ((Date.now() - t0) / 1000).toFixed(2) + ' s');
     if (!mine) { scheduleWake(); return; }
+    if (L.S.mainMode === 'live' && L.live.available()) L.sound.chirp('wake');   // mod biasa: listenCommand sudah berbunyi
     startConversation(rest);
   }
 
@@ -179,7 +180,9 @@
     mode = 'think'; F.thinkingDots = true; refreshStatus(); U.bubble(text, '');
     let reply;
     const slow = setTimeout(() => { if (mode === 'think') L.tts.speak(L.t(['Kejap ya…', 'Sekejap, saya cari…', 'Hmm, biar saya fikir…'][Math.floor(Math.random() * 3)])); }, 2500);
-    try { reply = await L.brain.ask(text); } finally { clearTimeout(slow); busy = false; F.thinkingDots = false; }
+    try { reply = await L.brain.ask(text); }
+    catch (e) { L.diag && L.diag.mark('ralat jawapan', String(e && (e.message || e.code) || e).slice(0, 120)); reply = { text: L.t('Maaf, ada ralat tadi. Cuba tanya sekali lagi.'), emotion: 'sad', error: true }; }   /* jangan tersangkut "Berfikir" */
+    finally { clearTimeout(slow); busy = false; F.thinkingDots = false; }
     L.tts.stop();
     mode = 'talk'; refreshStatus();
     F.setEmotion(reply.emotion || 'neutral', 60000);
@@ -340,11 +343,25 @@
   });
   L.on('confirmOpen', (text, speak) => { if (speak && mode !== 'live') L.tts.speak(text.split('\n')[0] + ' Ya atau tak?').then(() => { if (U.confirmOpen() && mode !== 'live') listenCommand(false); }); });
 
+  /* ---------------- pengawal mod: jangan biar Lekir tersangkut "Mendengar" / "Berfikir" / "Bercakap" ---------------- */
+  let lastMode = '', modeSince = Date.now();
+  setInterval(() => {
+    if (!started) return;
+    const now = Date.now();
+    if (mode !== lastMode) { lastMode = mode; modeSince = now; return; }
+    const age = now - modeSince, stuck = (why) => { L.diag && L.diag.mark('pengawal: tersangkut', `${mode} ${Math.round(age / 1000)} s · ${why}`); };
+    if (mode === 'listen' && age > 35000 && !U.confirmOpen()) { stuck('pengecam tiada hasil'); try { L.native && L.native.resetSpeech && L.native.resetSpeech(); } catch (e) {} L.stt.stop(); mode = 'idle'; scheduleWake(); }
+    else if (mode === 'think' && age > 100000) { stuck('AI tiada jawapan'); busy = false; F.thinkingDots = false; L.busy && L.busy.clear('think'); mode = 'idle'; U.bubble(null, null, 1000); scheduleWake(); }
+    else if (mode === 'talk' && age > 30000 && !L.tts.speaking) { stuck('suara sudah tamat'); mode = 'idle'; scheduleWake(); }
+    else if (mode === 'talk' && age > 180000) { stuck('suara terlalu lama'); L.tts.stop(); mode = 'idle'; scheduleWake(); }
+    else if (mode === 'live' && L.live.state() === 'closed' && age > 5000) { stuck('Live sudah tutup'); mode = 'idle'; scheduleWake(); }
+  }, 3000);
+
   /* ---------------- pengawal wake word: jangan biar Lekir berhenti mendengar ---------------- */
   setInterval(() => {
     if (!started || mode !== 'idle' || L.S.micMode !== 'wake' || !canListen()) return;
     const now = Date.now();
-    if (L.stt.active() && wakeSince && now - wakeSince > 20000) {          // pengecam Android tersangkut (tiada hasil/ralat)
+    if (L.stt.active() && !L.stt.continuous() && wakeSince && now - wakeSince > 20000) {          // pengecam Android tersangkut (tiada hasil/ralat)
       L.diag && L.diag.mark('wake: tersangkut 20 s, set semula pengecam');
       try { L.native && L.native.resetSpeech && L.native.resetSpeech(); } catch (e) {}
       L.stt.stop(); wakeSince = 0; recErrors = 0; setTimeout(scheduleWake, 800);
@@ -391,6 +408,7 @@
     mode = 'talk'; L.sound.chirp('wake'); F.setEmotion('excited', 2500);
     const gt = L.brain.activationLine(); U.bubble('', gt); await L.tts.speak(gt, { lang: 'en-US' }); U.bubble(null, null, 3000);
     mode = 'idle'; U.showControls(); scheduleWake();
+    if (L.stt.wakeEngine() === 'offline' && !L.S.wakeCal && !L.S.wakeCalHinted) { L.S.wakeCalHinted = true; L.save(); setTimeout(() => U.toast(L.t('Wake word kini offline. Ajar sebutan nama di Settings › Suara supaya Lekir lebih mudah dengar.'), 8000), 1500); }
   }
   U.applyLook();
   $('start').addEventListener('click', start);

@@ -43,6 +43,8 @@
     useHubClaude: true,
     meetModel: 'base', meetRefine: true, meetLang: 'auto', meetSendToPc: true,
     micMode: 'wake',                       // wake | ptt | open
+    wakeEngine: 'auto',                    // auto = offline (sherpa-onnx) jika ada dalam APK | google
+    wakeSens: 'mid', wakeExtra: '', wakeCal: null,   // kepekaan & sebutan pemilik (dari "Ajar sebutan")
     followUp: true, speakTyped: true, rate: 1.0, pitch: 1.05, voiceURI: '',
     camera: true, gestures: true, mirror: false,
     city: 'Kuala Lumpur', lat: null, lon: null, cityLabel: '',
@@ -51,8 +53,7 @@
     brief: true,
     translateFrom: 'ms', translateTo: 'zh',
     hub: { urls: [], fingerprint: '', token: '', name: '' },
-    deviceId: 'ph-' + rid(), deviceName: 'Phone Lekir',
-    homeWifi: []
+    deviceId: 'ph-' + rid(), deviceName: 'Phone Lekir'
   };
   const saved = L.store.get('settings', {});
   L.S = Object.assign({}, L.DEFAULTS, saved);

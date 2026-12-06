@@ -24,6 +24,14 @@ const QRCode = require('qrcode');
 })();
 
 const paths = require('./src/paths');
+/* ralat tidak dijangka: catat dalam Log panel dan fail, jangan tutup Hub senyap-senyap */
+const crashLog = (kind, e) => {
+  const msg = `${kind}: ${(e && (e.stack || e.message)) || e}`;
+  try { require('fs').appendFileSync(require('path').join(paths.dataDir, 'ralat.log'), new Date().toISOString() + ' ' + msg + '\n'); } catch (x) {}
+  try { if (typeof hub !== 'undefined' && hub) hub.log(msg.split('\n')[0].slice(0, 200), 'warn'); else console.error(msg); } catch (x) {}
+};
+process.on('uncaughtException', e => crashLog('Ralat', e));
+process.on('unhandledRejection', e => crashLog('Ralat (janji)', e));
 const config = require('./src/config');
 const cert = require('./src/cert');
 const net = require('./src/net');

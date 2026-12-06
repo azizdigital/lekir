@@ -84,6 +84,10 @@
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => D.mark('rangkaian', net()));
   D.mark('=== Lekir dibuka ===', `${L.version} ${net()}`);
   try { const c = L.native && L.native.lastCrash && L.native.lastCrash(); if (c) D.mark('DIBUKA SEMULA', 'sebab: ' + c); } catch (e) {}
+  /* ralat JavaScript yang tidak ditangkap: masuk log supaya "pelik tiba-tiba" ada jejak */
+  let jsErrs = 0;
+  window.addEventListener('error', (e) => { if (++jsErrs > 50) return; D.mark('ralat JS', `${(e.message || '').slice(0, 140)} @ ${(e.filename || '').split('/').pop()}:${e.lineno || ''}`); });
+  window.addEventListener('unhandledrejection', (e) => { if (++jsErrs > 50) return; const r = e.reason; D.mark('ralat JS (janji)', String(r && (r.message || r.code) || r).slice(0, 140) + (r && r.stack ? ' @ ' + (String(r.stack).split('\n')[1] || '').trim().slice(0, 80) : '')); });
   document.addEventListener('visibilitychange', persist); window.addEventListener('pagehide', persist);
 
   /* ---------------- ukuran prestasi (setiap 60 s) ----------------

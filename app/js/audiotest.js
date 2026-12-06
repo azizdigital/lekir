@@ -146,12 +146,63 @@
     finally { running = false; if (L.native && L.native.audioRouteRefresh) try { L.native.audioRouteRefresh(); } catch (e) {} }
   }
 
-  L.audioTest = { speaker, playback, google, gemini, last: () => last };
+  /* ---------- 5. ajar sebutan "Lekir" (wake word offline) ---------- */
+  const kwsWait = {};
+  window.LekirNative.onKws = (type, id, json) => { const k = type + ':' + id, f = kwsWait[k]; if (f) { delete kwsWait[k]; let o = {}; try { o = JSON.parse(json || '{}'); } catch (e) {} f(o); } };
+  const kwsCall = (type, id, fn) => new Promise((res) => { kwsWait[type + ':' + id] = res; setTimeout(() => { if (kwsWait[type + ':' + id]) { delete kwsWait[type + ':' + id]; res({ error: 'timeout' }); } }, 20000); fn(); });
+  const rec = (id, sec) => kwsCall('recorded', id, () => L.native.kwsRecord(id, sec));
+  const scanK = (id, kw, thr) => kwsCall('scan', id, () => L.native.kwsScan(id, kw, thr));
+  function wshow(html) { const o = document.getElementById('wakeCalOut'); if (o) { o.hidden = false; o.innerHTML = html; } }
+  async function countdown(msg, sec) { for (let i = sec; i > 0; i--) { wshow(msg + ` <b>${i}</b>`); await L.sleep(1000); } }
+  async function calibrate() {
+    if (running) return;
+    if (!L.native || !L.stt.kwsAvailable()) { wshow(T('Wake word offline tiada dalam APK ini.')); return; }
+    running = true;
+    try {
+      const probeLines = (L.native.kwsProbe() || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const probe = probeLines.join('/'), pos = [];
+      for (let i = 1; i <= 3; i++) {
+        await countdown(`${T('Bersedia: sebut')} <b>"Lekir"</b> ${T('sekali, macam biasa awak panggil')} (${i}/3)…`, 2);
+        wshow(`🎙 <b>${T('Sebut "Lekir" sekarang!')}</b> (${i}/3)`);
+        const r = await rec('p' + i, 2.5);
+        if (r.error) { wshow(T('Mic tak dapat dibuka') + ': ' + esc(r.error)); return; }
+        if (r.rms < 0.003) { wshow(T('Tak dengar apa-apa. Cuba lagi dengan suara lebih kuat.')); return; }
+        pos.push('p' + i);
+      }
+      await countdown(T('Sekarang sebut ayat biasa TANPA nama, contohnya "Selamat pagi, hari ini cuaca panas"…'), 2);
+      wshow(`🎙 <b>${T('Cakap ayat biasa sekarang (tanpa "Lekir")')}</b>`);
+      const n = await rec('n1', 4);
+      wshow(`<i>${T('Menganalisis sebutan awak…')}</i>`);
+      /* sebutan mana yang padan dengan suara awak */
+      const hitCount = {};
+      for (const id of pos) { const r = await scanK(id, probe, 0.12); (r.hits || []).forEach(h => { hitCount[h] = (hitCount[h] || 0) + 1; }); }
+      const negHits = n.error ? [] : ((await scanK('n1', probe, 0.12)).hits || []);
+      const chosen = Object.keys(hitCount).filter(h => !negHits.includes(h));
+      const extra = probeLines.filter(l => { const m = l.match(/@(\S+)$/); return m && chosen.includes(m[1]); }).map(l => l.replace(/@\S+$/, '@LEKIR')).join('/');
+      /* sahkan dengan tetapan sebenar */
+      let sens = L.S.wakeSens || 'mid', found = 0, falseHit = false;
+      const verify = async (s) => { let f = 0; for (const id of pos) { const r = await scanK(id, extra, { low: 0.30, mid: 0.22, high: 0.15 }[s]); if ((r.hits || []).length) f++; } const nr = n.error ? {} : await scanK('n1', extra, { low: 0.30, mid: 0.22, high: 0.15 }[s]); return { f, fp: !!(nr.hits || []).length }; };
+      let v = await verify(sens); found = v.f; falseHit = v.fp;
+      if (found < 2 && sens !== 'high') { const v2 = await verify('high'); if (v2.f > found && !v2.fp) { sens = 'high'; found = v2.f; falseHit = v2.fp; } }
+      if (falseHit && sens !== 'low') { const v3 = await verify('low'); if (!v3.fp && v3.f >= 2) { sens = 'low'; found = v3.f; falseHit = false; } }
+      L.S.wakeExtra = extra; L.S.wakeSens = sens; L.S.wakeCal = { found, of: 3, falseHit, variants: chosen.length, at: Date.now() };
+      if (found >= 2 && L.S.wakeEngine === 'google') L.S.wakeEngine = 'auto';
+      L.save();
+      D('wake: ajar sebutan', `${found}/3 dikesan · salah ${falseHit ? 'YA' : 'tiada'} · ${chosen.length} sebutan · kepekaan ${sens} · ${chosen.slice(0, 6).join(',')}`);
+      wshow(found >= 2
+        ? `<b>${T('Siap!')}</b> ${T('Lekir kenal sebutan awak')}: ${found}/3 ${T('dikesan')}${falseHit ? ' · ' + T('ada salah dengar pada ayat biasa, cuba "Rendah"') : ''}. ${T('Kepekaan')}: ${esc(sens)}.`
+        : `<b>${T('Kurang jelas')}</b>: ${found}/3 ${T('dikesan')}. ${T('Cuba lagi di tempat senyap, sebut dengan jelas. Atau guna Google untuk wake word.')}`);
+      L.emit('wakeCal');
+    } finally { running = false; }
+  }
+
+  L.audioTest = { speaker, playback, google, gemini, calibrate, last: () => last };
   document.addEventListener('click', (e) => {
     const id = e.target && e.target.id;
     if (id === 'btnAtSpeaker') speaker();
     else if (id === 'btnAtRec') playback();
     else if (id === 'btnAtGoogle') google();
     else if (id === 'btnAtGemini') gemini();
+    else if (id === 'btnWakeCal') calibrate();
   });
 })();

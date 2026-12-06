@@ -22,6 +22,21 @@ class SpeechHelper {
     SpeechHelper(MainActivity act) {
         this.act = act;
         this.audio = (AudioManager) act.getSystemService(Context.AUDIO_SERVICE);
+        restoreVolume(act);   // jika app mati semasa bunyi disenyapkan, pulihkan sekarang
+    }
+
+    /** Bunyi media/sistem/notifikasi disenyapkan semasa wake word (supaya tiada "beep" Google). Bendera disimpan
+     *  supaya jika app mati semasa senyap, bunyi dipulihkan bila dibuka semula (atau oleh CrashSaver). */
+    static void restoreVolume(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("lekir", Context.MODE_PRIVATE);
+        if (!p.getBoolean("wakeMuted", false)) return;
+        AudioManager a = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        try {
+            a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+            a.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0);
+            a.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0);
+        } catch (Exception ignored) {}
+        p.edit().putBoolean("wakeMuted", false).commit();
     }
 
     void start(String lang, int tk, boolean wake, boolean preferOffline) {
@@ -110,6 +125,7 @@ class SpeechHelper {
             audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0);
             audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0);
             muted = on;
+            act.getSharedPreferences("lekir", Context.MODE_PRIVATE).edit().putBoolean("wakeMuted", on).apply();
         } catch (Exception ignored) {}
     }
 

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const L = window.L;
-  let AC = null, ringTimer = 0, player = null;
+  let AC = null, ringTimer = 0, player = null, playerEnd = null;
 
   const S = L.sound = {
     ctx() { return AC; },
@@ -43,13 +43,17 @@
     ringStop() { clearInterval(ringTimer); ringTimer = 0; },
     async playUrl(url, onEnd) {
       S.stopAudio();
+      /* onEnd mesti dipanggil SEKALI walaupun audio dihentikan dengan tangan (contoh azan dihentikan):
+         jika tidak, Lekir kekal "dijeda" dan wake word mati sehingga app dibuka semula */
+      let fired = false; const fire = (e) => { if (fired) return; fired = true; if (playerEnd === fire) playerEnd = null; onEnd && onEnd(e); };
+      playerEnd = fire;
       player = new Audio(url); player.preload = 'auto';
-      player.onended = () => { player = null; onEnd && onEnd(); };
-      player.onerror = () => { player = null; onEnd && onEnd(new Error('audio')); };
-      try { await player.play(); return true; } catch (e) { player = null; onEnd && onEnd(e); return false; }
+      player.onended = () => { player = null; fire(); };
+      player.onerror = () => { player = null; fire(new Error('audio')); };
+      try { await player.play(); return true; } catch (e) { player = null; fire(e); return false; }
     },
     playing() { return !!player; },
-    stopAudio() { if (player) { try { player.pause(); } catch (e) {} player = null; } },
+    stopAudio() { if (player) { try { player.pause(); } catch (e) {} player = null; } const f = playerEnd; playerEnd = null; if (f) f(); },
     stopAll() { S.ringStop(); S.stopAudio(); }
   };
 

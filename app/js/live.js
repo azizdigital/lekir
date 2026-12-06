@@ -93,7 +93,7 @@ registerProcessor('lekir-cap', Cap);`;
       try { ac = L.sound.unlock(); if (ac.state === 'suspended') await ac.resume(); } catch (e) {}
       const url = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(L.S.geminiKey);
       try { ws = new WebSocket(url); } catch (e) { fail('connect'); return; }
-      const recent = L.brain.history().slice(-8).map(m => `${m.role === 'user' ? 'Owner' : 'You'}: ${m.content.replace(/^\[\w+\]\s*/, '')}`).join('\n');
+      const recent = L.brain.history().filter(m => L.brain.latinish(m.content)).slice(-8).map(m => `${m.role === 'user' ? 'Owner' : 'You'}: ${m.content.replace(/^\[\w+\]\s*/, '')}`).join('\n');
       ws.onopen = () => {
         D('live: soket terbuka', ((Date.now() - connT0) / 1000).toFixed(1) + ' s');
         const setup = {
@@ -166,8 +166,9 @@ registerProcessor('lekir-cap', Cap);`;
       }
       if (sc.turnComplete) {
         firstAudio = true; B().clear('liveHear'); D('live: giliran tamat', botText.trim().slice(0, 80));
-        if (userText.trim()) L.brain.note('user', userText.trim());
-        if (botText.trim()) L.brain.note('assistant', `[${guessEmotion(botText)}] ${botText.trim()}`);
+        /* transkrip dalam tulisan lain (Gujarat, Korea…) ialah salah dengar: jangan simpan, nanti sesi seterusnya ikut bahasa itu */
+        if (userText.trim() && L.brain.latinish(userText)) L.brain.note('user', userText.trim());
+        if (botText.trim() && L.brain.latinish(botText)) L.brain.note('assistant', `[${guessEmotion(botText)}] ${botText.trim()}`);
         L.emit('liveTurn', userText.trim(), botText.trim(), guessEmotion(botText));
         userText = ''; botText = '';
       }

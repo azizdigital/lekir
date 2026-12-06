@@ -39,6 +39,8 @@ jobs:
           ls -la android/app/src/main/jniLibs/arm64-v8a
           [ -f android/app/voices-assets/voices/ms/model.onnx ] || scripts/tts/fetch-voices.sh android/app/voices-assets/voices
           du -sh android/app/voices-assets/voices/*
+      - name: Wake word offline (sherpa-onnx KWS ~5 MB)
+        run: scripts/kws/fetch-kws.sh android/app/voices-assets/voices/kws
       - name: whisper.cpp (transkrip mesyuarat offline di phone)
         run: |
           git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp android/app/src/main/cpp/whisper.cpp
