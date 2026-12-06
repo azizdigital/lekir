@@ -63,6 +63,27 @@ npm install
 npm start
 ```
 
+### Installer / portable sendiri (`npm run dist`, pilihan)
+
+Daripada jalankan dari folder kod setiap kali, awak boleh bina Lekir Hub jadi aplikasi Windows biasa. Perlu Node.js (sama seperti di atas). Dalam PowerShell:
+
+```
+cd C:\Lekir\lekir-main\hub
+npm install
+npm run dist
+```
+
+Kali pertama ia muat turun Electron dan alat pembungkus (~150 MB, 3–10 minit). Hasilnya dalam `hub\dist`:
+
+- `Lekir-Hub-Setup-<versi>.exe`: installer (Start Menu, Uninstall, buka laju).
+- `Lekir-Hub-Portable-<versi>.exe`: satu fail, klik terus jalan (buka lebih lambat ~5–10 s).
+
+Windows SmartScreen mungkin tulis *Unknown publisher* (fail tidak ditandatangan): **More info › Run anyway**. Tetapan, token pair dan model whisper kekal dalam `%APPDATA%\LekirHub`, jadi tak perlu pair semula.
+
+**Mod data pendrive (portable sahaja):** buat folder **`LekirHub-data`** di sebelah `Lekir-Hub-Portable-<versi>.exe` dalam pendrive. Hub akan simpan SEMUA data di situ: `LekirHub-data\hub` (tetapan, kunci AI, kata laluan Gmail, token, sijil, model whisper) dan `LekirHub-data\Dokumen` (mesyuarat, minit, gambar skrin). Untuk bawa data sedia ada: tutup Hub, salin isi `%APPDATA%\LekirHub` ke `LekirHub-data\hub` dan isi `Documents\Lekir` ke `LekirHub-data\Dokumen`.
+
+> ⚠️ Pendrive ini akan mengandungi kunci dan rakaman mesyuarat. **Wajib** hidupkan BitLocker To Go (klik kanan pemacu › Turn on BitLocker). Claude Code perlu dipasang dan log masuk pada setiap PC yang digunakan; sambungan Claude Code dengan Lekir (MCP) perlukan Node.js pada PC itu dan didaftar semula secara automatik bila huruf pemacu pendrive berubah.
+
 ### Pair phone dengan PC
 
 Lekir Hub hanya menerima phone melalui rangkaian yang awak percaya:

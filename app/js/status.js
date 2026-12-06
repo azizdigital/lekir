@@ -4,22 +4,33 @@
   const L = window.L;
 
   /* ---------------- log diagnostik ---------------- */
-  const log = [];
-  /* log disimpan dalam phone setiap 20 s: jika app beku/dibuka semula, log sesi lepas masih ada */
-  let prev = ''; try { prev = localStorage.getItem('lekir.diag.cur') || ''; if (prev) localStorage.setItem('lekir.diag.prev', prev); } catch (e) {}
-  const persist = () => { try { localStorage.setItem('lekir.diag.cur', D.lines(400).join('\n')); } catch (e) {} };
+  /* log disimpan dalam phone dan KEKAL selepas Lekir ditutup / phone restart: 3 hari terakhir, semua sesi */
+  const KEY = 'lekir.diag.hist', KEEP_MS = 3 * 86400000, MAX = 8000;
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(log)) log = []; } catch (e) { log = []; }
+  try { localStorage.removeItem('lekir.diag.cur'); localStorage.removeItem('lekir.diag.prev'); } catch (e) {}   // format lama
+  const cut = Date.now() - KEEP_MS; log = log.filter(x => Array.isArray(x) && x[0] >= cut).slice(-MAX);
+  let sessionStart = log.length, saveTimer = 0;
+  const persist = () => {
+    clearTimeout(saveTimer); saveTimer = 0;
+    try { localStorage.setItem(KEY, JSON.stringify(log)); }
+    catch (e) { log = log.slice(-Math.floor(log.length / 2)); sessionStart = Math.max(0, sessionStart - (log.length)); try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e2) {} }   // ruang penuh: buang separuh paling lama
+  };
+  const fmt = ts => { const d = new Date(ts); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${d.toTimeString().slice(0, 8)}.${String(d.getMilliseconds()).padStart(3, '0')}`; };
   const D = L.diag = {
     mark(ev, data) {
       log.push([Date.now(), ev, data == null ? '' : (typeof data === 'string' ? data : JSON.stringify(data))]);
-      if (log.length > 500) log.shift();
+      if (log.length > MAX) { log.shift(); sessionStart = Math.max(0, sessionStart - 1); }
+      if (!saveTimer) saveTimer = setTimeout(persist, 3000);   // simpan dalam 3 s
     },
-    lines(n = 500) {
-      const t = ts => { const d = new Date(ts); return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
-      return log.slice(-n).map(([ts, ev, d]) => `${t(ts)} ${ev}${d ? ' ' + d : ''}`);
+    /* all = semua 3 hari; jika tidak, sesi ini sahaja */
+    lines(n = 500, all = false) {
+      const src = all ? log : log.slice(sessionStart);
+      return src.slice(-n).map(([ts, ev, d]) => `${fmt(ts)} ${ev}${d ? ' ' + d : ''}`);
     },
-    previous() { try { return localStorage.getItem('lekir.diag.prev') || ''; } catch (e) { return ''; } },
+    count: () => log.length,
     persist: () => persist(),
-    report() {
+    report(all = false) {
       const c = navigator.connection || {};
       let app = {}; try { app = L.native && L.native.appInfo ? JSON.parse(L.native.appInfo() || '{}') : {}; } catch (e) {}
       const head = [
@@ -31,7 +42,8 @@
         `Hub: ${L.link && L.link.connected ? 'bersambung' : 'tidak'}`,
         '--- log ---'
       ].filter(Boolean);
-      return head.concat(D.lines()).join('\n');   // tiada kunci API: hanya peristiwa & masa
+      head.push(all ? `(3 hari terakhir: ${log.length} baris)` : '(sesi ini)');
+      return head.concat(D.lines(all ? MAX : 1500, all)).join('\n');   // tiada kunci API: hanya peristiwa & masa
     }
   };
 
@@ -70,11 +82,11 @@
   window.addEventListener('offline', () => { D.mark('internet', 'offline'); B.set('net', 'Tiada internet', { noTime: false }); });
   window.addEventListener('online', () => { D.mark('internet', 'online ' + net()); B.clear('net'); B.flash('net-ok', 'Internet kembali'); });
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => D.mark('rangkaian', net()));
-  D.mark('mula', `${L.version} ${net()}`);
+  D.mark('=== Lekir dibuka ===', `${L.version} ${net()}`);
   try { const c = L.native && L.native.lastCrash && L.native.lastCrash(); if (c) D.mark('DIBUKA SEMULA', 'sebab: ' + c); } catch (e) {}
-  document.addEventListener('visibilitychange', persist);
+  document.addEventListener('visibilitychange', persist); window.addEventListener('pagehide', persist);
 
-  /* ---------------- ukuran prestasi (setiap 20 s) ----------------
+  /* ---------------- ukuran prestasi (setiap 60 s) ----------------
      fps   = bingkai sesaat sebenar (muka HUD);  lag = kelewatan maksimum JavaScript (ms);
      heap  = memori JavaScript;  RAM bebas / native / haba / suhu bateri dari Android */
   let frames = 0, lagMax = 0, last = performance.now();
@@ -97,5 +109,5 @@
     if (L.live && L.live.active && L.live.active()) extra.push('Live aktif');
     D.mark('prestasi', parts.concat(extra).join(' · '));
     persist();
-  }, 20000);
+  }, 60000);
 })();

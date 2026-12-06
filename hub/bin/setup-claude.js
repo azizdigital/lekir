@@ -9,12 +9,13 @@ const os = require('os');
 const path = require('path');
 const util = require('../src/util');
 
-const ROOT = path.resolve(__dirname, '..');
-const MCP = path.join(ROOT, 'mcp', 'lekir-mcp.js');
-const NOTIFY = path.join(ROOT, 'bin', 'lekir-notify.js');
+/* LEKIR_HUB_ROOT: versi portable guna salinan tetap dalam folder data */
+const ROOT = () => process.env.LEKIR_HUB_ROOT || path.resolve(__dirname, '..');
+const MCP_ = () => path.join(ROOT(), 'mcp', 'lekir-mcp.js');
+const NOTIFY_ = () => path.join(ROOT(), 'bin', 'lekir-notify.js');
 
 async function setup({ quiet } = {}) {
-  const lines = []; let ok = true;
+  const lines = []; let ok = true; const MCP = MCP_(), NOTIFY = NOTIFY_();
   const say = t => { lines.push(t); if (!quiet) console.log(t); };
   const claude = await util.which('claude');
   const node = (await util.which('node')) || 'node';

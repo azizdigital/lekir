@@ -11,7 +11,9 @@
     "setup-claude": "node bin/setup-claude.js",
     "mcp": "node mcp/lekir-mcp.js",
     "check": "node bin/check.js",
-    "test": "node test/server.test.js && node test/whisper.test.js"
+    "test": "node test/server.test.js && node test/whisper.test.js",
+    "dist": "electron-builder --win nsis portable --x64",
+    "dist:dir": "electron-builder --dir"
   },
   "engines": {
     "node": ">=20"
@@ -26,6 +28,75 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "my.lekir.hub",
+    "productName": "Lekir Hub",
+    "copyright": "Aziz Mohamad",
+    "asar": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload-*.js",
+      "src/**/*",
+      "ui/**/*",
+      "assets/**/*",
+      "mcp/**/*",
+      "bin/**/*",
+      "package.json",
+      "!test/**",
+      "!dist/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../app",
+        "to": "lekir-app",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Lekir Hub",
+      "artifactName": "Lekir-Hub-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Lekir-Hub-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "assets/icon-512.png"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/azizdigital/lekir"
   }
 }

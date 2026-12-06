@@ -7,6 +7,22 @@ const fs = require('fs');
 const url = require('url');
 const QRCode = require('qrcode');
 
+/* ---------- versi portable: data di pendrive jika ada folder "LekirHub-data" di sebelah .exe ---------- */
+(function portableData() {
+  const exeDir = process.env.PORTABLE_EXECUTABLE_DIR;
+  const appData = process.env.APPDATA || path.join(require('os').homedir(), 'AppData', 'Roaming');
+  const ptrFile = path.join(appData, 'LekirHub', 'data-location.json');
+  const d = exeDir && path.join(exeDir, 'LekirHub-data');
+  if (d && fs.existsSync(d)) {
+    process.env.LEKIR_HUB_DATA = path.join(d, 'hub');
+    process.env.LEKIR_HUB_DOCS = path.join(d, 'Dokumen');
+    process.env.LEKIR_HUB_PORTABLE = '1';
+    try { fs.mkdirSync(path.dirname(ptrFile), { recursive: true }); fs.writeFileSync(ptrFile, JSON.stringify({ dataDir: process.env.LEKIR_HUB_DATA, docsDir: process.env.LEKIR_HUB_DOCS, exe: process.env.PORTABLE_EXECUTABLE_FILE, at: new Date().toISOString() }, null, 2)); } catch (e) {}
+  } else {
+    try { fs.unlinkSync(ptrFile); } catch (e) {}   // bukan mod pendrive: guna data dalam PC
+  }
+})();
+
 const paths = require('./src/paths');
 const config = require('./src/config');
 const cert = require('./src/cert');
@@ -21,7 +37,8 @@ const { Focus } = require('./src/focus');
 const { Hub, VERSION } = require('./src/server');
 const ai = require('./src/ai');
 
-const APP_DIR = path.join(__dirname, '..', 'app');
+/* app Lekir (web): dalam repo = ../app; selepas dibungkus (npm run dist) = resources/lekir-app */
+const APP_DIR = app.isPackaged ? path.join(process.resourcesPath, 'lekir-app') : path.join(__dirname, '..', 'app');
 const ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon-192.png');
 const TRAY_ICON = path.join(__dirname, 'assets', 'tray-32.png');
 const HIDDEN = process.argv.includes('--hidden');
@@ -193,7 +210,7 @@ async function boot() {
 }
 
 app.on('second-instance', () => openPanel());
-app.whenReady().then(boot);
+app.whenReady().then(boot).then(() => setTimeout(autoFixClaude, 5000));
 app.on('window-all-closed', e => { /* kekal di tray */ });
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hub && hub.stop(); pc && pc.stop(); jobs && jobs.stop(); obs && obs.close(); } catch (e) {} });
@@ -273,7 +290,35 @@ handle('pc:apps', () => pc.raw('list_apps', '', 30000));
 handle('claude:status', () => claude.status(true));
 handle('skills:list', () => require('./src/skills').list(true).map(s => ({ name: s.name, description: s.description, source: s.source })));
 handle('claude:ask', q => claude.ask({ system: 'You are Lekir, a friendly Malaysian companion robot. Reply briefly in the user\'s language.', prompt: 'Owner: ' + q }));
+/* Claude Code jalankan MCP/hook dengan Node dari laluan TETAP. Versi portable ekstrak ke folder sementara
+   yang berubah, jadi salin fail Hub ke folder data (sekali setiap versi) dan daftar laluan itu. */
+function claudeRoot() {
+  if (!app.isPackaged || !process.env.PORTABLE_EXECUTABLE_DIR) return __dirname;
+  const dest = paths.file('runtime'), mark = path.join(dest, '.version');
+  try {
+    if (!fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== VERSION + '|' + app.getAppPath()) {
+      fs.rmSync(dest, { recursive: true, force: true });
+      fs.cpSync(app.getAppPath(), dest, { recursive: true });
+      fs.writeFileSync(mark, VERSION + '|' + app.getAppPath());
+    }
+    return dest;
+  } catch (e) { console.warn('salin runtime:', e.message); return __dirname; }
+}
+/* portable dipindah (huruf pemacu pendrive berubah): daftar semula laluan Claude Code jika dulu pernah disambung */
+function autoFixClaude() {
+  if (!app.isPackaged || !process.env.PORTABLE_EXECUTABLE_DIR) return;
+  try {
+    const f = path.join(require('os').homedir(), '.claude', 'settings.json');
+    if (!fs.existsSync(f)) return;
+    const raw = fs.readFileSync(f, 'utf8'), root = claudeRoot();
+    if (raw.includes('lekir-notify') && !raw.includes(JSON.stringify(path.join(root, 'bin', 'lekir-notify.js')).slice(1, -1))) {
+      process.env.LEKIR_HUB_ROOT = root;
+      require('./bin/setup-claude').setup({ quiet: true }).then(r => console.log('Claude Code disambung semula:', r.ok)).catch(() => {});
+    }
+  } catch (e) {}
+}
 handle('claude:setup', async () => {
+  process.env.LEKIR_HUB_ROOT = claudeRoot();
   const { setup } = require('./bin/setup-claude');
   return setup({ quiet: true });
 });
