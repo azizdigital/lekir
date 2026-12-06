@@ -122,8 +122,7 @@ class SpeechHelper {
         try {
             int dir = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0);
-            audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0);
-            audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0);
+            /* STREAM_SYSTEM/NOTIFICATION tidak lagi disenyapkan: pada Android ia menukar mod dering phone (senyap/getar) */
             muted = on;
             act.getSharedPreferences("lekir", Context.MODE_PRIVATE).edit().putBoolean("wakeMuted", on).apply();
         } catch (Exception ignored) {}

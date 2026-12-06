@@ -7,6 +7,9 @@ const fs = require('fs');
 const url = require('url');
 const QRCode = require('qrcode');
 
+/* satu Hub sahaja (installer, portable atau dari kod): kunci diambil SEBELUM fail penunjuk ditulis/dipadam */
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
 /* ---------- versi portable: data di pendrive jika ada folder "LekirHub-data" di sebelah .exe ---------- */
 (function portableData() {
   const exeDir = process.env.PORTABLE_EXECUTABLE_DIR;
@@ -54,7 +57,6 @@ const HIDDEN = process.argv.includes('--hidden');
 app.setName('Lekir Hub');
 app.setPath('userData', path.join(paths.dataDir, 'electron'));
 if (process.platform === 'win32') app.setAppUserModelId('my.lekir.hub');
-if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'lekir', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
@@ -141,10 +143,12 @@ async function confirmOnPc(text) {
   const win = panel && !panel.isDestroyed() ? panel : null;
   const opts = { type: 'question', buttons: ['Benarkan', 'Tolak'], defaultId: 1, cancelId: 1, title: 'Lekir Hub', message: text, noLink: true };
   if (win) { win.show(); win.focus(); }
-  const p = win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
-  const t = new Promise(r => setTimeout(() => r({ response: 1 }), 30000));
-  const r = await Promise.race([p, t]);
-  return r.response === 0;
+  /* tamat 30 s: tutup dialog juga (dulu dialog kekal di skrin walaupun sudah ditolak) */
+  const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 30000);
+  opts.signal = ac.signal;
+  try { const r = await (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts)); return r.response === 0 && !ac.signal.aborted; }
+  catch (e) { return false; }
+  finally { clearTimeout(timer); }
 }
 
 function notify(title, body) {
@@ -218,7 +222,12 @@ async function boot() {
 }
 
 app.on('second-instance', () => openPanel());
-app.whenReady().then(boot).then(() => setTimeout(autoFixClaude, 5000));
+app.whenReady().then(boot).then(() => setTimeout(autoFixClaude, 5000)).catch(e => {
+  /* contoh: pendrive baca-sahaja, sijil gagal dicipta: beritahu dan keluar (jangan hidup tanpa tray/tetingkap) */
+  crashLog('Gagal mula', e);
+  try { dialog.showErrorBox('Lekir Hub tak dapat dimulakan', String(e && e.message || e) + '\n\nButiran dalam ralat.log di folder data Hub.'); } catch (x) {}
+  app.quit();
+});
 app.on('window-all-closed', e => { /* kekal di tray */ });
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hub && hub.stop(); pc && pc.stop(); jobs && jobs.stop(); obs && obs.close(); } catch (e) {} });
@@ -274,7 +283,13 @@ handle('qr', async () => {
   return { dataUrl, urls: p.urls, ssid: p.ssid, trusted: p.trusted, fingerprint: certInfo.fingerprint };
 });
 handle('rotateToken', () => { config.rotateToken(); for (const c of [...hub.clients.values()]) if (c.via !== 'local') c.close(); hub.log('Token ditukar: semua phone perlu pair semula'); return true; });
-handle('regenCert', async () => { certInfo = await cert.regenerate(config.get().name); hub.log('Sijil baru dijana: mulakan semula hub, kemudian pair semula semua phone'); return certInfo.fingerprint; });
+handle('regenCert', async () => {
+  certInfo = await cert.regenerate(config.get().name);
+  /* guna sijil baharu SEKARANG supaya cap jari dalam QR sepadan dengan pelayan (dulu perlu mula semula) */
+  try { hub.https.setSecureContext({ key: certInfo.key, cert: certInfo.cert }); hub.cert = certInfo; hub.log('Sijil baru digunakan: pair semula semua phone dengan QR baharu'); }
+  catch (e) { hub.log('Sijil baru dijana: mulakan semula hub, kemudian pair semula semua phone'); }
+  return certInfo.fingerprint;
+});
 handle('kick', key => { const c = hub.clients.get(key); if (c) c.close(); return true; });
 handle('block', deviceId => { const cfg = config.get(); if (!cfg.blockedDevices.includes(deviceId)) cfg.blockedDevices.push(deviceId); const cl = [...hub.clients.values()].find(c => c.deviceId === deviceId); if (cl) { cfg.devices[deviceId] = cfg.devices[deviceId] || {}; cfg.devices[deviceId].name = cl.name; } config.saveNow(); for (const c of [...hub.clients.values()]) if (c.deviceId === deviceId) c.close(); return true; });
 handle('unblock', deviceId => { const cfg = config.get(); cfg.blockedDevices = cfg.blockedDevices.filter(d => d !== deviceId); config.saveNow(); return true; });

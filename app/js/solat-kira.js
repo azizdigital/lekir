@@ -99,7 +99,7 @@ function kira(tarikh, lat, lng){
   for(const k in t){
     let jam=t[k]+beza+ihti[k]/60;
     const min = k==='syuruk' ? Math.floor(jam*60) : Math.ceil(jam*60);
-    out[k]=new Date(y, m-1, d, 0, min, 0);
+    out[k]=new Date(Date.UTC(y, m-1, d, 0, min - TZ*60, 0));   // masa Malaysia (UTC+8) tanpa bergantung zon waktu peranti
   }
   out.imsak=new Date(out.subuh.getTime()-10*60000);
   return out;

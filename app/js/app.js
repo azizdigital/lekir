@@ -154,16 +154,18 @@
     U.bubble('', '');
     L.stt.start({
       lang: L.S.lang, purpose: 'command',
-      onPartial: (t) => { activity(); U.bubble(t, ''); if (U.confirmOpen()) checkYesNo(t); },
+      onPartial: (t) => { activity(); U.bubble(t, ''); if (U.confirmOpen() && checkYesNo(t)) { L.stt.stop(); afterConfirm(); } },
       onError: () => {},
       onEnd: (t) => {
-        if (U.confirmOpen() && t && checkYesNo(t)) { mode = 'idle'; scheduleWake(); return; }
+        if (U.confirmOpen() && t && checkYesNo(t)) { afterConfirm(); return; }
         if (t) { handleInput(t, 'voice'); return; }
         if (!followUp && L.S.micMode !== 'open') { F.setEmotion('confused', 1400); U.bubble('', L.t('Tak dengar la… cuba lagi?'), 2200); }
         followUp = false; mode = 'idle'; scheduleWake();
       }
     });
   }
+  /* jawapan ya/tak diterima: jika AI masih bekerja (busy), kekal "Berfikir" — jangan hidupkan wake word lagi */
+  function afterConfirm() { if (busy) { mode = 'think'; refreshStatus(); } else { mode = 'idle'; scheduleWake(); } }
   function checkYesNo(t) {
     const n = L.normalize(t);
     if (/\b(ya|yes|boleh|ok|okay|setuju|betul|teruskan|hantar)\b/.test(n)) { U.answerConfirm(true); return true; }
@@ -173,7 +175,12 @@
 
   /* ---------------- mod biasa: soal → jawab ---------------- */
   async function handleInput(text, source) {
-    text = (text || '').trim(); if (!text || busy) return;
+    text = (text || '').trim(); if (!text) return;
+    if (busy) {   // soalan lain sedang dijawab: beratur (mesej Hub) atau lepaskan mod dengar (suara)
+      if (source === 'typed') { pendingInputs.push(text); U.toast(L.t('Sekejap, saya jawab soalan sebelum ini dulu.')); }
+      else if (mode === 'listen') { mode = 'think'; refreshStatus(); }
+      return;
+    }
     if (L.brain.isActivate(text)) return activate();
     if (mode === 'live') { L.live.sendText(text); U.bubble(text, ''); return; }
     busy = true; activity(); L.stt.stop(); L.tts.stop();
@@ -195,8 +202,10 @@
     F.setEmotion(reply.emotion || 'neutral', 1800); U.bubble(null, null, 5000); activity();
     if (mode !== 'talk') return;
     mode = 'idle';
+    if (pendingInputs.length) { setTimeout(() => handleInput(pendingInputs.shift(), 'typed'), 300); return; }
     if (source === 'voice' && L.S.followUp && !reply.silent) { followUp = true; listenCommand(false); } else scheduleWake();
   }
+  const pendingInputs = [];
 
   /* ---------------- Mod Live: acara ---------------- */
   L.on('live', (st) => {
@@ -226,7 +235,7 @@
     if (!started) return; clearTimeout(pressTimer); if (longPressed) return;
     const dx = e.clientX - downX, dy = e.clientY - downY;
     const wasSleep = sleeping, wasHud = F.hudMode; activity(); U.showControls(); $('menu').hidden = true;
-    if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) { dy < 0 ? U.setHud(true) : U.setHud(false); lastActivity = dy < 0 ? 0 : Date.now(); return; }
+    if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) { dy < 0 ? U.setHud(true) : U.setHud(false); lastActivity = dy < 0 ? Date.now() - L.S.idleSec * 1000 : Date.now(); return; }   /* leret atas = baru masuk idle, bukan idle lama (dulu terus malap/tidur) */
     if (Math.abs(dx) > 80) { U.show(dx < 0 ? 'deck' : 'translate'); return; }
     if (wasSleep) { L.sound.chirp('wake'); return; }
     if (wasHud) return;
@@ -314,6 +323,7 @@
     mode = 'talk'; refreshStatus(); await L.tts.speak(text); U.bubble(null, null, 6000);
     mode = 'idle'; scheduleWake();
   }
+  L.on('missed', (it) => U.toast(L.t('Terlepas semasa phone mati') + `: ${it.text || it.kind}`, 8000));
   L.on('fire', (it) => {
     if (it.kind === 'reminder') { L.sound.chirp('chime'); setTimeout(() => announce(`Peringatan${L.S.userName ? ' ' + L.S.userName : ''}: ${it.text}`), 1400); }
     else { U.alarm(it); F.setEmotion('excited', 5000); }
@@ -415,7 +425,14 @@
   if (L.native || L.electron || new URLSearchParams(location.search).has('autostart')) setTimeout(start, 120);
   else { const c = $('bootCover'); if (c) c.remove(); }
   window.LekirNative.onBack = () => {
+    /* tutup lapisan yang terbuka dahulu; jika tidak app ke latar dengan alarm/kamera/kompas masih hidup */
+    if (U.alarmOn()) { U.stopAlarm(false); return true; }
     if (!$('confirm').hidden) { U.answerConfirm(false); return true; }
+    if ($('camView').classList.contains('on')) { L.emit('camShot', 'cancel'); return true; }
+    if ($('qrScan').classList.contains('on')) { $('qrScan').classList.remove('on'); return true; }
+    if (!$('qiblaView').hidden) { L.qibla.close(); return true; }
+    if ($('typebar').classList.contains('on')) { closeType(); return true; }
+    if (!$('menu').hidden) { $('menu').hidden = true; return true; }
     if (!$('appViewer').hidden) { U.closeApp(); scheduleWake(); return true; }
     if (U.screen() !== 'home') { U.show('home'); return true; }
     if (F.hudMode) { U.setHud(false); return true; }

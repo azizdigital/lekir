@@ -36,7 +36,7 @@ jobs:
           if [ "$CONFIRM" != "YA" ]; then echo "::error::Taip YA (huruf besar) untuk teruskan."; exit 1; fi
           if [ -z "$SIGN_PASS" ]; then echo "::error::Rahsia LEKIR_SIGN_PASS belum diset (Settings › Secrets and variables › Actions)."; exit 1; fi
           if [ ${#SIGN_PASS} -lt 6 ]; then echo "::error::Kata laluan mesti sekurang-kurangnya 6 aksara."; exit 1; fi
-          echo "Panjang kata laluan: ${#SIGN_PASS} aksara"
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Jalankan dari cabang main sahaja (kunci dicommit ke main)."; exit 1; }
 
       - name: Adakah kunci sedia ada sudah guna kata laluan ini?
         id: check

@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# satu binaan pada satu masa: run lama tidak boleh menjadi "Latest" selepas run baharu
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -24,11 +29,6 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Cache model suara offline
-        uses: actions/cache@v4
-        with:
-          path: android/app/voices-assets
-          key: voices-${{ hashFiles('scripts/tts/fetch-voices.sh') }}
       - name: Suara offline (sherpa-onnx + model BM & British)
         run: |
           V=1.13.8
@@ -37,7 +37,8 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp $(find /tmp/so -path '*arm64-v8a*' -name '*.so') android/app/src/main/jniLibs/arm64-v8a/
           ls -la android/app/src/main/jniLibs/arm64-v8a
-          [ -f android/app/voices-assets/voices/ms/model.onnx ] || scripts/tts/fetch-voices.sh android/app/voices-assets/voices
+          # tiada cache: APK sentiasa guna model yang sama dengan ujian suara (cache lama boleh basi)
+          scripts/tts/fetch-voices.sh android/app/voices-assets/voices
           du -sh android/app/voices-assets/voices/*
       - name: Wake word offline (sherpa-onnx KWS ~5 MB)
         run: scripts/kws/fetch-kws.sh android/app/voices-assets/voices/kws
@@ -79,23 +80,26 @@ jobs:
         run: gradle -p android assembleRelease --stacktrace
 
       - name: Namakan APK
+        shell: bash   # -eo pipefail
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk Lekir.apk
           echo "Pustaka native dalam APK:"; unzip -l Lekir.apk | grep -E 'lib/arm64-v8a/.*\.so' || true
-          unzip -l Lekir.apk | grep -q 'lib/arm64-v8a/liblekirwhisper.so' || { echo "::error::liblekirwhisper.so tiada dalam APK"; exit 1; }
+          unzip -l Lekir.apk | grep 'lib/arm64-v8a/liblekirwhisper.so' || { echo "::error::liblekirwhisper.so tiada dalam APK"; exit 1; }
           LIBS=$(dirname "$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so | head -1)")
           SO=$LIBS/liblekirwhisper.so
+          unzip -l Lekir.apk | grep 'lib/arm64-v8a/libsherpa-onnx-jni.so' > /dev/null || { echo "::error::libsherpa-onnx-jni.so tiada dalam APK"; exit 1; }
           for lib in liblekirwhisper.so libsherpa-onnx-jni.so; do
+            readelf -d "$LIBS/$lib" > /dev/null || { echo "::error::readelf gagal untuk $lib"; exit 1; }
             for need in $(readelf -d "$LIBS/$lib" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
-              case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l Lekir.apk | grep -q "lib/arm64-v8a/$need" || { echo "::error::$lib perlukan $need tetapi tiada dalam APK"; exit 1; } ;; esac
+              case "$need" in liblog.so|libandroid.so|libm.so|libdl.so|libc.so) ;; *) unzip -l Lekir.apk | grep "lib/arm64-v8a/$need" || { echo "::error::$lib perlukan $need tetapi tiada dalam APK"; exit 1; } ;; esac
             done
           done
-          for f in voices/ms/model.onnx voices/en_male/model.onnx voices/en_female/model.onnx voices/espeak-ng-data/phontab; do
-            unzip -lv Lekir.apk "assets/$f" | grep -q "assets/$f" || { echo "::error::$f tiada dalam APK"; exit 1; }
+          for f in voices/ms/model.onnx voices/en_male/model.onnx voices/en_female/model.onnx voices/espeak-ng-data/phontab voices/kws/encoder.onnx voices/kws/decoder.onnx voices/kws/joiner.onnx voices/kws/tokens.txt voices/kws/keywords.txt voices/kws/probe.txt; do
+            unzip -lv Lekir.apk "assets/$f" | grep "assets/$f" || { echo "::error::$f tiada dalam APK"; exit 1; }
           done
           unzip -lv Lekir.apk 'assets/voices/*/model.onnx' | grep -E 'Stored|Defl' || true
           ls -la Lekir.apk
-          readelf -d "$SO" | grep -q 'libomp.so' && echo "OpenMP: ya (libomp.so dibungkus)" || { echo "::error::OpenMP tiada (transkrip akan sangat perlahan)"; exit 1; }
+          readelf -d "$SO" | grep 'libomp.so' && echo "OpenMP: ya (libomp.so dibungkus)" || { echo "::error::OpenMP tiada (transkrip akan sangat perlahan)"; exit 1; }
           readelf -d android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | grep NEEDED || true
           SO=$(ls android/app/build/intermediates/merged_native_libs/release/*/out/lib/arm64-v8a/liblekirwhisper.so 2>/dev/null | head -1)
           if [ -n "$SO" ]; then N=$(nm -D --defined-only "$SO" | grep -c 'Java_my_lekir_app_WhisperNative_' || true); echo "Fungsi JNI dieksport: $N"; [ "$N" -ge 5 ] || { echo "::error::fungsi JNI whisper tidak dieksport"; exit 1; }; fi
@@ -106,10 +110,12 @@ jobs:
           path: Lekir.apk
 
       - name: Terbitkan di Releases
-        if: github.ref == 'refs/heads/main'
+        # hanya APK bertanda tangan kunci pemilik (kunci debug rawak tidak boleh dipasang atas versi lama)
+        if: github.ref == 'refs/heads/main' && env.LEKIR_KEYSTORE != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: Lekir 1.1.${{ github.run_number }}
           body: |
             APK Lekir untuk Android 8 ke atas. Muat turun `Lekir.apk` di phone dan pasang.

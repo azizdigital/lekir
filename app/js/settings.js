@@ -113,7 +113,12 @@
       ${f.sw('meetRefine', 'Kemas transkrip selepas mesyuarat (lebih tepat, guna bateri)')}
       ${f.sw('meetSendToPc', 'Hantar ke Hub PC bila bersambung (simpan di PC + minit mesyuarat)')}`;
   }
-  L.on('whisperDl', () => { if (L.ui.screen && L.ui.screen() === 'settings') render(); });
+  /* kemajuan muat turun: kemas kini baris status sahaja (lukis semula penuh buang teks yang sedang ditaip) */
+  L.on('whisperDl', (o) => {
+    if (!(L.ui.screen && L.ui.screen() === 'settings')) return;
+    if (o && (o.done || o.error)) return render();
+    const st = document.getElementById('whStatus'); if (st && o) st.textContent = `${L.t('memuat turun')} ${o.model || ''} ${o.pct >= 0 ? o.pct + '%' : ''}`;
+  });
 
   function apply(k) {
     if (['look', 'lookByTime', 'eyeColor'].includes(k)) L.ui.applyLook();
@@ -146,7 +151,11 @@
   $('settingsBody').addEventListener('change', async e => {
     const el = e.target, k = el.dataset && el.dataset.k;
     if (k) {
-      L.S[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value.trim();
+      let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value.trim();
+      /* nilai kosong/tidak sah: kekalkan yang lama (dulu idleSec jadi NaN, nama robot kosong = wake word mati) */
+      if (el.type === 'number') { if (!isFinite(v)) { v = L.S[k]; el.value = v; } else { if (el.min !== '' && v < +el.min) v = +el.min; if (el.max !== '' && v > +el.max) v = +el.max; } }
+      if (k === 'botName' && !v) { v = 'Lekir'; el.value = v; }
+      L.S[k] = v;
       L.save(); apply(k);
     }
     if (el.id === 'azanFile' || el.id === 'azanSubuhFile') {
@@ -177,7 +186,7 @@
     if (id === 'btnBattery') L.native.openSettings('battery');
     if (id === 'btnLauncher') L.native.openSettings('launcher');
     if (id === 'btnAppInfo') L.native.openSettings('app');
-    if (id === 'btnSetup') { L.ui.show('home'); setup(); }
+    if (id === 'btnSetup') { L.ui.show('home'); Promise.resolve(setup()).finally(() => L.app.resumeListening('setup')); }
     if (id === 'btnClearChat' && await L.ui.confirm('Padam sejarah sembang?')) { L.brain.clear(); L.ui.toast('Dipadam'); }
   });
   L.settingsUI = { render };

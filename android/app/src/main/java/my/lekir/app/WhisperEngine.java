@@ -228,7 +228,7 @@ class WhisperEngine {
 
     void cancel() { cancelFlag = true; if (Boolean.TRUE.equals(libOk)) WhisperNative.abort(true); worker.submit(() -> { cancelFlag = false; if (Boolean.TRUE.equals(libOk)) WhisperNative.abort(false); }); }
 
-    void shutdown() { cancelFlag = true; worker.submit(this::releaseNow); worker.shutdown(); dl.shutdownNow(); }
+    void shutdown() { cancelFlag = true; if (Boolean.TRUE.equals(libOk)) WhisperNative.abort(true); try { worker.submit(this::releaseNow); } catch (Exception ignored) {} worker.shutdown(); dl.shutdownNow(); }
 
     private void emit(String type, JSONObject o) { act.callJs("onWhisper", type, o.toString()); }
 }

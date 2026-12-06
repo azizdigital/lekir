@@ -104,6 +104,8 @@ class Claude {
 
   async dev({ repo, task }) {
     if ((this.getCfg().permissions || {}).dev === 'off') throw new Error('Kebenaran ubah app dimatikan di Hub');
+    /* repo disediakan semula (perubahan lama dibuang): perubahan lama untuk repo ini tidak boleh di-push lagi */
+    for (const [id, d] of this.devs) if (d.repo === repo) this.devs.delete(id);
     const dir = await this.prepare(repo);
     const prompt = `You are working in a local clone of the owner's GitHub repository ${repo} (a web app served by GitHub Pages).
 Task from the owner (may be in Malay):

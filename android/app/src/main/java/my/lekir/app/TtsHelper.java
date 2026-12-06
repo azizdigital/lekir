@@ -12,7 +12,7 @@ class TtsHelper {
     private TextToSpeech tts;
     private final VoiceEngine voice;
     private volatile String engine = "lekir", enVoice = "en_male";
-    private boolean ready = false;
+    private volatile boolean ready = false, failed = false;
     private int pendingId = -1; private String pendingText, pendingLang; private float pendingRate = 1f, pendingPitch = 1f;
 
     TtsHelper(MainActivity act) {
@@ -20,6 +20,7 @@ class TtsHelper {
         this.voice = new VoiceEngine(act);
         tts = new TextToSpeech(act, status -> {
             ready = status == TextToSpeech.SUCCESS;
+            if (!ready) { failed = true; if (pendingText != null) { act.callJs("onTts", "error", pendingId); pendingText = null; } return; }   // tiada enjin TTS: jangan biar ucapan tergantung
             if (ready) {
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { act.callJs("onTts", "start", parse(id)); }
@@ -55,7 +56,8 @@ class TtsHelper {
     }
 
     private void google(int id, String text, String lang, float rate, float pitch) {
-        if (!ready) { pendingId = id; pendingText = text; pendingLang = lang; pendingRate = rate; pendingPitch = pitch; return; }
+        if (failed) { act.callJs("onTts", "error", id); return; }
+        if (!ready) { if (pendingText != null) act.callJs("onTts", "error", pendingId); pendingId = id; pendingText = text; pendingLang = lang; pendingRate = rate; pendingPitch = pitch; return; }
         Locale loc = Locale.forLanguageTag(lang == null ? "ms-MY" : lang);
         int r = tts.setLanguage(loc);
         if (r < TextToSpeech.LANG_AVAILABLE && "ms".equals(loc.getLanguage())) r = tts.setLanguage(new Locale("id", "ID"));

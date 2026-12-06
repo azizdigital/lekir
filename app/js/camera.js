@@ -35,6 +35,8 @@
     if (!owners.size) return;
     const f = want(); if (stream && f === facing) return;
     opening = open(f); try { await opening; } finally { opening = null; }
+    /* semua pengguna berhenti semasa kamera sedang dibuka: tutup semula (dulu kamera kekal hidup) */
+    if (!owners.size && stream) { stream.getTracks().forEach(t => t.stop()); stream = null; clearInterval(loop); loop = 0; }
   }
 
   const C = L.camera = {
@@ -54,6 +56,7 @@
       if (!navigator.mediaDevices) return false;
       try {
         await sync();
+        if (!owners.has(owner)) return false;   // dihentikan semasa dibuka
         if (L.S.camera || L.S.gestures) loadDetectors();
         if (!loop) loop = setInterval(detect, 200);
         return !!stream;
@@ -157,8 +160,8 @@
 
   function detect() {
     if (!stream || facing !== 'user' || video.readyState < 2 || document.hidden || !vision || vision === 'loading') return;
-    if (L.live && L.live.active && L.live.active() && tick++ % 5) return;   // Mod Live: kurangkan kerja kamera (CPU untuk audio)   // mata ikut muka & isyarat tangan: kamera depan sahaja
     const t = performance.now(); tick++;
+    if (L.live && L.live.active && L.live.active() && tick % 5) return;   // Mod Live: kurangkan kerja kamera (CPU untuk audio); mata ikut muka & isyarat tangan: kamera depan sahaja
     /* jimat bateri: tiada muka lebih 30 s dan isyarat tangan mati → semak 1 kali sesaat sahaja */
     if (!L.S.gestures && (!lastSeen || t - lastSeen > 30000) && tick % 5) return;
     if (L.S.camera && faceDet && tick % 2 === 0) {

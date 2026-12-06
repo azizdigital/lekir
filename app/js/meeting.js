@@ -19,7 +19,8 @@
 
   /* ---------- simpanan senarai mesyuarat ---------- */
   const load = () => L.store.get('meetings2', []);
-  const save = list => L.store.set('meetings2', list.slice(-40));
+  /* simpan 40 terbaharu, tetapi JANGAN buang yang audionya belum selamat di PC (fail akan jadi yatim) */
+  const save = list => { const keep = list.filter(m => m.status !== 'saved'), done = list.filter(m => m.status === 'saved'); L.store.set('meetings2', list.filter(m => m.status !== 'saved' || done.slice(-Math.max(0, 40 - keep.length)).includes(m))); };
   const get = id => load().find(m => m.id === id);
   function put(m) { const list = load(); const i = list.findIndex(x => x.id === m.id); if (i >= 0) list[i] = m; else list.push(m); save(list); L.emit('meetings', list); return m; }
   const hms = s => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
@@ -53,6 +54,7 @@
       delete jobs[o.job];
       if (o.ok && Array.isArray(o.segments) && o.segments.length) { m.segments = []; addSegs(m, o.segments); m.refined = true; }
       m.status = 'ready'; m.progress = null; put(m);
+      if (L.busy) L.busy.clear('refine');   // berjaya, gagal atau dibatal: bar status mesti hilang
       if (N() && N().whisperRelease) N().whisperRelease();
       L.emit('transcript', m.segments, []);
       M.uploadPending();
@@ -79,7 +81,7 @@
     if (!buf.length || !cur) return;
     const pcm = new Int16Array(buf); buf = [];
     const bytes = new Uint8Array(pcm.buffer), b64 = L.b64FromBytes(bytes);
-    if (hasFile()) N().meetAppend(cur.id, b64); else memChunks.push(bytes);
+    if (hasFile()) { if (N().meetAppend(cur.id, b64) === false && !cur.diskWarned) { cur.diskWarned = true; L.ui.toast(L.t('Storan phone penuh: rakaman mesyuarat mungkin tidak lengkap'), 8000); L.diag && L.diag.mark('mesyuarat: gagal tulis audio'); } } else memChunks.push(bytes);
     cur.bytes = (cur.bytes || 0) + bytes.length;
     /* transkrip semasa: Hub jika sambungan masih utuh, jika tidak Whisper dalam phone */
     if (cur.mode === 'hub' && cur.hubOk && L.link.connected) L.link.send({ t: 'rec', op: 'chunk', id: cur.id, seq: cur.seq++, data: b64 });
@@ -112,11 +114,11 @@
       if (mode === 'hub') L.link.send({ t: 'rec', op: 'start', id, title: cur.title, device: L.S.deviceName });
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       src = ctx.createMediaStreamSource(stream);
-      const ratio = ctx.sampleRate / RATE; let acc = 0;
+      const down = new L.Down16k(ctx.sampleRate);   // penapis low-pass yang sama dengan Mod Live (tanpanya bunyi desir masuk transkrip)
       node = ctx.createScriptProcessor(4096, 1, 1);
       node.onaudioprocess = (ev) => {
         const ch = ev.inputBuffer.getChannelData(0);
-        for (let i = 0; i < ch.length; i++) { acc++; if (acc >= ratio) { acc -= ratio; const s = Math.max(-1, Math.min(1, ch[i])); buf.push(s < 0 ? s * 0x8000 : s * 0x7FFF); } }
+        for (let i = 0; i < ch.length; i++) down.push(ch[i], buf);
       };
       src.connect(node); node.connect(ctx.destination);
       sendTimer = setInterval(flush, 5000);
@@ -134,7 +136,7 @@
       if (!hasFile() && memChunks.length) {                   // web/desktop: simpan dalam IndexedDB
         const total = memChunks.reduce((n, b) => n + b.length, 0), all = new Uint8Array(total); let o = 0;
         memChunks.forEach(b => { all.set(b, o); o += b.length; }); memChunks = [];
-        await L.sound.saveFile(m.id, new Blob([all]));
+        try { await L.sound.saveFile(m.id, new Blob([all])); } catch (e) { L.diag && L.diag.mark('mesyuarat: gagal simpan', e.message); L.ui.toast(L.t('Gagal simpan rakaman dalam pelayar')); }   // jangan biar jeda 'meeting' tersangkut
       }
       const finishedId = cur.id; cur = null;
       if (m.mode === 'hub' && m.hubOk && L.link.connected) {
@@ -151,7 +153,8 @@
 
     /* kemas transkrip: proses semula keseluruhan rakaman dalam phone */
     refine(id, auto) {
-      const m = get(id); if (!m || !m.native) return false;
+      const m = get(id); if (!m) return false;
+      if (!m.native) { M.uploadPending(); return false; }   // web/desktop: tiada whisper dalam peranti, terus hantar ke PC
       if (auto && L.S.meetRefine === false && (m.segments || []).length) { M.uploadPending(); return false; }
       if (!W.ready()) { M.uploadPending(); return false; }
       const job = `${id}:file:${Date.now()}`; jobs[job] = { id, kind: 'file' };

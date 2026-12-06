@@ -185,12 +185,13 @@
       let v = await verify(sens); found = v.f; falseHit = v.fp;
       if (found < 2 && sens !== 'high') { const v2 = await verify('high'); if (v2.f > found && !v2.fp) { sens = 'high'; found = v2.f; falseHit = v2.fp; } }
       if (falseHit && sens !== 'low') { const v3 = await verify('low'); if (!v3.fp && v3.f >= 2) { sens = 'low'; found = v3.f; falseHit = false; } }
-      L.S.wakeExtra = extra; L.S.wakeSens = sens; L.S.wakeCal = { found, of: 3, falseHit, variants: chosen.length, at: Date.now() };
+      /* ajar gagal: JANGAN timpa sebutan & kepekaan yang sudah elok */
+      if (found >= 2 || !L.S.wakeCal) { L.S.wakeExtra = extra; L.S.wakeSens = sens; L.S.wakeCal = { found, of: 3, falseHit, variants: chosen.length, at: Date.now() }; }
       if (found >= 2 && L.S.wakeEngine === 'google') L.S.wakeEngine = 'auto';
       L.save();
       D('wake: ajar sebutan', `${found}/3 dikesan · salah ${falseHit ? 'YA' : 'tiada'} · ${chosen.length} sebutan · kepekaan ${sens} · ${chosen.slice(0, 6).join(',')}`);
       wshow(found >= 2
-        ? `<b>${T('Siap!')}</b> ${T('Lekir kenal sebutan awak')}: ${found}/3 ${T('dikesan')}${falseHit ? ' · ' + T('ada salah dengar pada ayat biasa, cuba "Rendah"') : ''}. ${T('Kepekaan')}: ${esc(sens)}.`
+        ? `<b>${T('Siap!')}</b> ${T('Lekir kenal sebutan awak')}: ${found}/3 ${T('dikesan')}${falseHit ? ' · ' + T('ada salah dengar pada ayat biasa, cuba "Rendah"') : ''}. ${T('Kepekaan')}: ${T({ low: 'Rendah', mid: 'Sederhana', high: 'Tinggi' }[sens] || sens)}.`
         : `<b>${T('Kurang jelas')}</b>: ${found}/3 ${T('dikesan')}. ${T('Cuba lagi di tempat senyap, sebut dengan jelas. Atau guna Google untuk wake word.')}`);
       L.emit('wakeCal');
     } finally { running = false; }

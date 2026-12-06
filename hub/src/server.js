@@ -51,15 +51,17 @@ class Hub extends EventEmitter {
     this.https.on('error', e => this.log('Pelayan: ' + e.message, 'error'));
     this.log(`Hub mendengar di port ${cfg.port} (wss)`);
 
-    this.api = http.createServer((req, res) => this.onApi(req, res));
-    await new Promise((resolve, reject) => { this.api.once('error', reject); this.api.listen(cfg.apiPort, '127.0.0.1', resolve); });
-    this.log(`API tempatan di 127.0.0.1:${cfg.apiPort}`);
-
+    /* pemasa dipasang dahulu: jika port API tempatan sudah dipakai, Hub masih berfungsi penuh untuk phone (dulu separuh hidup) */
     this.timers = [
       setInterval(() => this.pushStats(), 5000),
       setInterval(() => this.heartbeat(), 25000),
       setInterval(() => this.recheckNetwork(), 15000)
     ];
+    this.api = http.createServer((req, res) => this.onApi(req, res));
+    try {
+      await new Promise((resolve, reject) => { this.api.once('error', reject); this.api.listen(cfg.apiPort, '127.0.0.1', resolve); });
+      this.log(`API tempatan di 127.0.0.1:${cfg.apiPort}`);
+    } catch (e) { this.log(`API tempatan tidak dapat dibuka (port ${cfg.apiPort}: ${e.code || e.message}). Claude Code tidak boleh hantar notifikasi ke Lekir; tutup app lain yang guna port itu.`, 'error'); }
     this.pc.on('state', st => this.onPcState(st));
     this.whisper.on('segments', m => this.broadcast({ t: 'transcript', id: m.id, segments: m.segments }));
     this.whisper.on('notice', m => this.broadcast({ t: 'alert', title: 'Mesyuarat', text: m.text, level: 'info' }));
@@ -98,7 +100,8 @@ class Hub extends EventEmitter {
     const ok = await net.allowed(ip, this.cfg);
     if (!ok.ok) return reject(403, ok.why || 'rangkaian tidak dipercayai');
     this.wss.handleUpgrade(req, socket, head, ws => {
-      const name = String(req.headers['x-lekir-device'] || '').slice(0, 60);
+      let name = String(req.headers['x-lekir-device'] || ''); try { name = decodeURIComponent(name); } catch (e) {}   // phone mengekod nama (boleh ada huruf bukan ASCII)
+      name = name.slice(0, 60);
       this.attach({ key: 'ws-' + this.seq++, deviceId, name, ip: net.clean(ip), via: ok.via, ws });
     });
   }

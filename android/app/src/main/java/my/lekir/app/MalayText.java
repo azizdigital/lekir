@@ -19,7 +19,7 @@ final class MalayText {
         if (n < 100) return D[(int) (n / 10)] + " puluh" + (n % 10 > 0 ? " " + D[(int) (n % 10)] : "");
         if (n < 1000) return (n / 100 == 1 ? "seratus" : D[(int) (n / 100)] + " ratus") + (n % 100 > 0 ? " " + words(n % 100) : "");
         if (n < 1_000_000) return (n / 1000 == 1 ? "seribu" : words(n / 1000) + " ribu") + (n % 1000 > 0 ? " " + words(n % 1000) : "");
-        if (n < 1_000_000_000L) return words(n / 1_000_000) + " juta" + (n % 1_000_000 > 0 ? " " + words(n % 1_000_000) : "");
+        if (n < 1_000_000_000L) return (n / 1_000_000 == 1 ? "sejuta" : words(n / 1_000_000) + " juta") + (n % 1_000_000 > 0 ? " " + words(n % 1_000_000) : "");
         return words(n / 1_000_000_000L) + " bilion" + (n % 1_000_000_000L > 0 ? " " + words(n % 1_000_000_000L) : "");
     }
 
@@ -39,7 +39,9 @@ final class MalayText {
         m.appendTail(sb); return sb.toString();
     }
 
-    private static final Pattern TIME = Pattern.compile("\\b(\\d{1,2})[:.](\\d{2})\\b(?=\\s*(?:pagi|tengah|petang|malam|am|pm|a\\.m|p\\.m|$|[^\\d]))", Pattern.CASE_INSENSITIVE);
+    /* masa: "10:30" (titik bertindih) sentiasa masa; "10.30" hanya bila didahului pukul/jam atau diikuti pagi/petang/malam/am/pm (jika tidak, perpuluhan) */
+    private static final Pattern TIME = Pattern.compile("\\b(\\d{1,2}):(\\d{2})\\b|(?<=\\b(?:pukul|jam)\\s{1,2})(\\d{1,2})\\.(\\d{2})\\b|\\b(\\d{1,2})\\.(\\d{2})(?=\\s*(?:pagi|tengah|petang|malam|am|pm|a\\.m|p\\.m)\\b)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VERSION = Pattern.compile("\\b\\d+(?:\\.\\d+){2,}\\b");
     private static final Pattern MONEY = Pattern.compile("\\bRM\\s?(\\d[\\d,]*(?:\\.\\d+)?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PCT = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s?%");
     private static final Pattern DEG = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s?°\\s?C?");
@@ -55,9 +57,11 @@ final class MalayText {
             String c = (v.substring(dot + 1) + "00").substring(0, 2); long sen = Long.parseLong(c);
             return words(Long.parseLong(v.substring(0, dot).isEmpty() ? "0" : v.substring(0, dot))) + " ringgit" + (sen > 0 ? " " + words(sen) + " sen" : "");
         });
-        t = replace(t, TIME, m -> { int h = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2)); return words(h) + (mi == 0 ? "" : mi == 30 ? " setengah" : mi < 10 ? " kosong " + D[mi] : " " + words(mi)); });
-        t = replace(t, PCT, m -> num(m.group(1)) + " peratus");
+        t = replace(t, PCT, m -> num(m.group(1)) + " peratus");   // sebelum masa: "3.75%" bukan pukul 3:75
         t = replace(t, DEG, m -> num(m.group(1)) + " darjah");
+        t = replace(t, VERSION, m -> String.join(" titik ", java.util.Arrays.stream(m.group().split("\\.")).map(x -> words(Long.parseLong(x))).toArray(String[]::new)));
+        t = replace(t, TIME, m -> { String hs = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(5), ms = m.group(2) != null ? m.group(2) : m.group(4) != null ? m.group(4) : m.group(6);
+            int h = Integer.parseInt(hs), mi = Integer.parseInt(ms); return words(h) + (mi == 0 ? "" : mi == 30 ? " setengah" : mi < 10 ? " kosong " + D[mi] : " " + words(mi)); });
         t = replace(t, ORD, m -> "ke" + words(Long.parseLong(m.group(1))));
         t = replace(t, NUM, m -> num(m.group()));
         t = t.replace("&", " dan ").replace("+", " tambah ").replace("=", " sama dengan ").replace("@", " di ");

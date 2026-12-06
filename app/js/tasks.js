@@ -140,10 +140,13 @@
   /* ---------- penjadual ---------- */
   function fire(it) {
     if (firing.has(it.id)) return; firing.add(it.id);
-    if (it.repeat) { it.at = nextRepeat(it.at, it.repeat); saveItems(); nativeSchedule(it); }
-    else { items = items.filter(i => i.id !== it.id); saveItems(); }
-    L.emit('fire', it);
     setTimeout(() => firing.delete(it.id), 70000);
+    const late = Date.now() - it.at;
+    /* berulang: kejar sehingga masa akan datang (dulu yang terlepas berbunyi berulang kali setiap 70 s) */
+    if (it.repeat) { do { it.at = nextRepeat(it.at, it.repeat); } while (it.at <= Date.now()); saveItems(); nativeSchedule(it); }
+    else { items = items.filter(i => i.id !== it.id); saveItems(); }
+    if (late > 3 * 3600000) { L.emit('missed', it); return; }   // terlepas lebih 3 jam (phone mati): jangan bunyi lewat
+    L.emit('fire', it);
   }
   setInterval(() => {
     const now = Date.now();

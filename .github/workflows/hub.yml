@@ -3,9 +3,9 @@ name: Uji Hub PC Lekir
 on:
   push:
     branches: [main]
-    paths: ['hub/**', 'app/**', '.github/workflows/hub.yml']
+    paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js', '.github/workflows/hub.yml']
   pull_request:
-    paths: ['hub/**']
+    paths: ['hub/**', 'app/**', 'scripts/test-offline-qa.js']
   workflow_dispatch:
 
 jobs:

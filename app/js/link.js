@@ -6,7 +6,7 @@
   'use strict';
   const L = window.L;
   const waiters = {}, subs = {};
-  let retryTimer = 0, retryN = 0;
+  let retryTimer = 0, retryN = 0, pinWarned = false;
 
   const K = L.link = {
     supported: !!((L.native && L.native.linkConnect) || L.electron),
@@ -39,7 +39,11 @@
       if (!L.native || !h.token || !h.urls || !h.urls.length) return;
       try { L.native.linkConnect(JSON.stringify(h.urls), h.fingerprint, h.token, L.S.deviceId, L.S.deviceName); } catch (e) {}
     },
-    close() { clearTimeout(retryTimer); if (L.native && L.native.linkClose) try { L.native.linkClose(); } catch (e) {} K.connected = false; L.emit('link', false); },
+    close() {
+      clearTimeout(retryTimer); if (L.native && L.native.linkClose) try { L.native.linkClose(); } catch (e) {}
+      Object.keys(waiters).forEach(id => { waiters[id].reject(new Error('hub-offline')); delete waiters[id]; });   // permintaan menunggu tidak tergantung
+      K.connected = false; L.emit('link', false);
+    },
     /* payload QR dari hub: lekir://pair?d=<base64 JSON> atau JSON terus */
     parsePair(text) {
       try {
@@ -52,7 +56,7 @@
     },
     pair(o) {
       L.S.hub = { urls: o.u, fingerprint: o.f, token: o.k, name: o.n || 'PC' }; L.save();
-      retryN = 0; K.connect();
+      retryN = 0; pinWarned = false; K.connect();
     },
     unpair() { K.close(); L.S.hub = { urls: [], fingerprint: '', token: '', name: '' }; L.save(); },
     /* bila banyak phone dengar nama serentak, hub pilih satu */
@@ -105,8 +109,9 @@
     } else if (type === 'close' || type === 'error') {
       const was = K.connected; K.connected = false; if (was) { L.emit('link', false); L.diag && L.diag.mark('hub', 'terputus ' + (data || type)); }
       Object.keys(waiters).forEach(id => { waiters[id].reject(new Error('hub-offline')); delete waiters[id]; });
-      if (type === 'error' && data === 'pin') L.emit('toast', 'Sijil PC tak sepadan. Pair semula dengan QR.');
       clearTimeout(retryTimer);
+      /* sijil tak sepadan: cuba semula tak akan berjaya; beritahu sekali dan berhenti sehingga pair semula */
+      if (type === 'error' && data === 'pin') { if (!pinWarned) { pinWarned = true; L.emit('toast', 'Sijil PC tak sepadan. Pair semula dengan QR.'); } retryTimer = setTimeout(K.connect, 5 * 60000); return; }
       retryTimer = setTimeout(K.connect, Math.min(30000, 2000 * (++retryN)));
     }
   };

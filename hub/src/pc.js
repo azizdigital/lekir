@@ -30,20 +30,23 @@ class PowerShellProc extends EventEmitter {
   start() {
     if (!isWin || this.dead) return;
     const p = spawn('powershell.exe', ['-NoProfile', '-NoLogo', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(PS_DIR, this.script)], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    this.proc = p; this.buf = '';
+    this.proc = p; this.buf = ''; this.startedAt = Date.now();
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', d => {
       this.buf += d; let i;
       while ((i = this.buf.indexOf('\n')) >= 0) {
         const line = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1);
         if (!line) continue;
-        try { this.emit('line', JSON.parse(line)); } catch (e) { /* bukan JSON */ }
+        let o = null; try { o = JSON.parse(line); } catch (e) { /* bukan JSON */ }
+        if (o) { if (o.text === 'ready' || o.t === 'ready') this.restarts = 0; this.emit('line', o); }   // berjalan elok: kiraan mula semula ditetapkan semula
       }
     });
     p.stderr.setEncoding('utf8');
     p.stderr.on('data', d => this.emit('log', `[${this.name}] ${String(d).trim()}`));
+    p.on('error', e => this.emit('log', `[${this.name}] gagal mula: ${e.message}`));   // tanpa ini Hub boleh ranap
     p.on('exit', code => {
       this.proc = null; this.emit('exit', code);
+      if (Date.now() - this.startedAt > 300000) this.restarts = 0;   // sudah berjalan lama: ini bukan gelung ranap
       if (!this.dead && this.restarts++ < 20) setTimeout(() => this.start(), 2000 * Math.min(this.restarts, 10));
     });
     p.stdin.on('error', () => {});

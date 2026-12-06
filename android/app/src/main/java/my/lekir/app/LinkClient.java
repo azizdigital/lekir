@@ -28,7 +28,7 @@ class LinkClient {
 
     synchronized void connect(String[] urls, String fingerprint, String token, String deviceId, String deviceName) {
         closeSocket();
-        closedByUser = false; attempt++;
+        closedByUser = false; attempt++; pinFailed = false;   // set sekali: ralat pin pada mana-mana URL dilaporkan
         final int my = attempt;
         final String fp = fingerprint.replace(":", "").toLowerCase(Locale.ROOT);
         final OkHttpClient client = pinnedClient(fp);
@@ -40,8 +40,9 @@ class LinkClient {
         if (idx >= urls.length) { act.callJs("onLink", pinFailed ? "error" : "close", pinFailed ? "pin" : "unreachable"); return; }
         String base = urls[idx];
         String url = base + (base.contains("?") ? "&" : "?") + "token=" + token + "&device=" + deviceId;
-        Request req = new Request.Builder().url(url).header("x-lekir-token", token).header("x-lekir-device", deviceName == null ? "" : deviceName).build();
-        pinFailed = false;
+        /* nama phone bukan ASCII (contoh emoji / tulisan Jawi) dilarang dalam pengepala HTTP: kodkan */
+        String dn; try { dn = java.net.URLEncoder.encode(deviceName == null ? "" : deviceName, "UTF-8"); } catch (Exception e) { dn = ""; }
+        Request req = new Request.Builder().url(url).header("x-lekir-token", token).header("x-lekir-device", dn).build();
         client.newWebSocket(req, new WebSocketListener() {
             @Override public void onOpen(WebSocket webSocket, Response response) {
                 if (my != attempt) { webSocket.close(1000, "stale"); return; }

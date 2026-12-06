@@ -60,25 +60,41 @@ function killTree(p) {
 }
 
 async function download(url, dest, onProgress) {
-  const res = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'LekirHub/1.0' } });
-  if (!res.ok) throw new Error(`Muat turun gagal (${res.status}) ${url}`);
-  const total = +res.headers.get('content-length') || 0;
+  /* had masa sambungan 30 s dan tiada data 60 s; ralat tulis ditangkap; fail .part dibuang jika gagal (dulu butang "Pasang" tersangkut) */
+  const ac = new AbortController(); let idle = setTimeout(() => ac.abort(), 30000);
+  const kick = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 60000); };
   const tmp = dest + '.part';
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  const f = fs.createWriteStream(tmp);
-  let got = 0, lastPct = -1;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    got += value.length;
-    if (!f.write(Buffer.from(value))) await new Promise(r => f.once('drain', r));
-    const pct = total ? Math.floor(got * 100 / total) : -1;
-    if (onProgress && pct !== lastPct) { lastPct = pct; onProgress(pct, got, total); }
-  }
-  await new Promise((r, j) => f.end(e => e ? j(e) : r()));
-  fs.renameSync(tmp, dest);
-  return dest;
+  let f = null;
+  try {
+    const res = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'LekirHub/1.0' }, signal: ac.signal });
+    if (!res.ok) throw new Error(`Muat turun gagal (${res.status}) ${url}`);
+    const total = +res.headers.get('content-length') || 0;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    f = fs.createWriteStream(tmp);
+    let writeErr = null; f.on('error', e => { writeErr = e; });
+    let got = 0, lastPct = -1;
+    const reader = res.body.getReader();
+    kick();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (writeErr) throw writeErr;
+      kick();
+      got += value.length;
+      if (!f.write(Buffer.from(value))) await new Promise((r, j) => { f.once('drain', r); f.once('error', j); });
+      const pct = total ? Math.floor(got * 100 / total) : -1;
+      if (onProgress && pct !== lastPct) { lastPct = pct; onProgress(pct, got, total); }
+    }
+    await new Promise((r, j) => f.end(e => e ? j(e) : r()));
+    if (writeErr) throw writeErr;
+    if (total && got < total) throw new Error('Muat turun tidak lengkap');
+    fs.renameSync(tmp, dest);
+    return dest;
+  } catch (e) {
+    try { f && f.destroy(); } catch (x) {}
+    try { fs.unlinkSync(tmp); } catch (x) {}
+    throw ac.signal.aborted ? new Error('Muat turun terhenti (tiada sambungan)') : e;
+  } finally { clearTimeout(idle); }
 }
 
 const pad = n => String(n).padStart(2, '0');

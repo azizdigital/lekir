@@ -61,7 +61,13 @@ function merge(base, over) {
 function load() {
   paths.ensure(paths.dataDir);
   let disk = {};
-  try { disk = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { /* kali pertama */ }
+  try { disk = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
+  catch (e) {
+    if (e.code !== 'ENOENT') {   // fail rosak: simpan salinan dan cuba sandaran (dulu semua tetapan ditimpa dengan lalai)
+      try { fs.copyFileSync(FILE, FILE + '.rosak-' + Date.now()); } catch (x) {}
+      try { disk = JSON.parse(fs.readFileSync(FILE + '.bak', 'utf8')); console.error('config.json rosak: guna config.json.bak'); } catch (x) { console.error('config.json rosak dan tiada sandaran: guna tetapan lalai'); }
+    }
+  }
   cfg = merge(DEFAULTS(), disk);
   if (!disk.token) saveNow();
   writeLocalApi();
@@ -73,6 +79,7 @@ function saveNow() {
   paths.ensure(paths.dataDir);
   const tmp = FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2));
+  try { if (fs.existsSync(FILE)) fs.copyFileSync(FILE, FILE + '.bak'); } catch (e) {}
   fs.renameSync(tmp, FILE);
   writeLocalApi();
 }
