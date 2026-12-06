@@ -243,7 +243,7 @@ handle('status', async () => {
     claude: await claude.status(), whisper: whisper.status(),
     email: email.configured(), pcSupported: pc.supported, pcReady: pc.ready,
     secrets: Object.fromEntries(config.SECRET_KEYS.map(k => [k, config.hasSecret(k)])),
-    autoStart: app.getLoginItemSettings({ path: process.execPath, args: loginArgs() }).openAtLogin,
+    autoStart: app.getLoginItemSettings({ path: loginExe(), args: loginArgs() }).openAtLogin,
     dataDir: paths.dataDir, docsDir: paths.docs()
   };
 });
@@ -353,5 +353,7 @@ handle('openUrl', u => { if (/^https:\/\//.test(u)) shell.openExternal(u); retur
 handle('copy', t => { clipboard.writeText(String(t)); return true; });
 handle('face', () => { openFace(); return true; });
 const loginArgs = () => app.isPackaged ? ['--hidden'] : [path.resolve(__dirname), '--hidden'];
-handle('autoStart', on => { app.setLoginItemSettings({ openAtLogin: !!on, path: process.execPath, args: loginArgs() }); return app.getLoginItemSettings({ path: process.execPath, args: loginArgs() }).openAtLogin; });
+/* portable: process.execPath ialah salinan sementara dalam %TEMP% (dipadam bila tutup), jadi guna exe sebenar */
+const loginExe = () => process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+handle('autoStart', on => { app.setLoginItemSettings({ openAtLogin: !!on, path: loginExe(), args: loginArgs() }); return app.getLoginItemSettings({ path: loginExe(), args: loginArgs() }).openAtLogin; });
 handle('quit', () => { quitting = true; app.quit(); });
