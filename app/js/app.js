@@ -197,7 +197,7 @@
 
   /* ---------------- Mod Live: acara ---------------- */
   L.on('live', (st) => {
-    if (st === 'closed') { if (mode === 'live') { mode = 'idle'; U.bubble(null, null, 3000); } scheduleWake(); }
+    if (st === 'closed') { if (mode === 'live') { mode = 'idle'; U.bubble(null, null, 3000); } scheduleWake(); if (L.native && L.native.audioRouteRefresh) try { L.native.audioRouteRefresh(); } catch (e) {} }
     else if (mode !== 'live') mode = 'live';
     refreshStatus(); activity();
   });
@@ -245,6 +245,36 @@
     followUp = false; startConversation('');
   });
   $('btnCam').addEventListener('click', () => L.live.toggleVideo());
+
+  /* ---------------- earbud Bluetooth ---------------- */
+  const E = L.earbud = { active: false, info: {} };
+  window.LekirNative.onAudioRoute = (json, why) => {
+    let s = {}; try { s = JSON.parse(json || '{}'); } catch (e) {}
+    const was = E.active; E.info = s; E.active = !!s.active;
+    L.diag && L.diag.mark('earbud', `${why} · ${s.earbud ? (s.name || 'ada') : 'tiada'} · ${s.state || ''}${s.perm === false ? ' · tiada kebenaran' : ''}`);
+    if (started && E.active && !was) U.toast(L.t('Earbud disambung: mic dan suara Lekir di earbud'));
+    else if (started && was && !E.active && !s.earbud) U.toast(L.t('Earbud terputus: guna mic dan speaker phone'));
+    L.emit('earbud', s);
+  };
+  /* tap earbud (main/jeda) atau butang pembantu earbud: sama macam butang cakap */
+  window.LekirNative.onEarbud = (kind, key) => {
+    L.diag && L.diag.mark('earbud: ' + kind, key || '');
+    if (!started) return;
+    if (U.alarmOn()) { U.stopAlarm(false); return; }
+    if (U.confirmOpen()) return;   // jangan jawab "ya" tanpa sengaja (contoh: hantar emel)
+    activity();
+    if (mode === 'live') { if (L.live.state() === 'speaking') L.live.interruptPlayback(); else L.live.stop(); return; }
+    if (mode === 'talk') { L.tts.stop(); return; }
+    if (mode === 'listen') { L.stt.stop(); mode = 'idle'; scheduleWake(); return; }
+    if (mode === 'think') return;
+    if (L.sound.playing()) { L.sound.stopAudio(); $('audioBar').hidden = true; A.resumeListening('audio'); return; }
+    if (U.screen() !== 'home') U.show('home');
+    followUp = false; F.setEmotion('surprised', 700); startConversation('');
+  };
+  E.sync = () => {
+    if (!L.native || !L.native.setAudioRoute) return;
+    try { L.native.setAudioRoute(L.S.audioRoute || 'auto'); L.native.setEarbudTap(L.S.earbudTap !== false); } catch (e) {}
+  };
   function openType() { paused.add('typing'); L.stt.stop(); $('typebar').classList.add('on'); setTimeout(() => $('typeInput').focus(), 50); }
   function closeType() { $('typebar').classList.remove('on'); $('typeInput').blur(); paused.delete('typing'); scheduleWake(); }
   $('btnType').addEventListener('click', openType);
@@ -355,6 +385,7 @@
     L.weather.load(true); L.prayer.load();
     if (L.S.camera || L.S.gestures) L.camera.start('main');
     L.link.connect();
+    E.sync();
     mode = 'talk'; L.sound.chirp('wake'); F.setEmotion('excited', 2500);
     const gt = L.brain.activationLine(); U.bubble('', gt); await L.tts.speak(gt, { lang: 'en-US' }); U.bubble(null, null, 3000);
     mode = 'idle'; U.showControls(); scheduleWake();

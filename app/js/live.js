@@ -25,7 +25,8 @@ registerProcessor('lekir-cap', Cap);`;
   let talking = false, quietSince = 0, userStop = 0, waitTimer = 0, connT0 = 0, firstAudio = true, sentBytes = 0;
   /* mic senyap: semasa Lekir bercakap, dan semasa alat panjang (Claude) sedang bekerja supaya Gemini tak menyampuk/membatalkan */
   let toolRunning = 0, toolCancelled = false;
-  const gated = () => toolRunning > 0 || (!L.S.liveBargeIn && (sources.length > 0 || Date.now() - playEnd < 350));
+  /* earbud aktif: suara Lekir di telinga, mic tak dengar dia, jadi boleh potong cakap seperti biasa */
+  const gated = () => toolRunning > 0 || (!L.S.liveBargeIn && !(L.earbud && L.earbud.active) && (sources.length > 0 || Date.now() - playEnd < 350));
   function onUserLevel(rms) {
     const now = Date.now();
     if (gated()) { talking = false; quietSince = 0; return; }

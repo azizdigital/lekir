@@ -129,6 +129,7 @@
       flush(); clearInterval(sendTimer);
       try { node.disconnect(); src.disconnect(); ctx.close(); } catch (e) {}
       stream.getTracks().forEach(t => t.stop()); stream = null;
+      if (L.native && L.native.audioRouteRefresh) try { L.native.audioRouteRefresh(); } catch (e) {}
       const m = Object.assign(get(cur.id) || {}, { endedAt: Date.now(), seconds: Math.round((cur.bytes || 0) / 2 / RATE), mode: cur.mode, hubOk: cur.hubOk, native: cur.native });
       if (!hasFile() && memChunks.length) {                   // web/desktop: simpan dalam IndexedDB
         const total = memChunks.reduce((n, b) => n + b.length, 0), all = new Uint8Array(total); let o = 0;

@@ -51,6 +51,11 @@ public class Bridge {
     void shutdown() { speech.destroy(); tts.shutdown(); link.close(); translate.close(); whisper.shutdown(); io.shutdownNow(); }
 
     /* ---------- transkrip mesyuarat offline (whisper.cpp) ---------- */
+    /* earbud Bluetooth: mod "auto" | "off"; tap earbud panggil Lekir */
+    @JavascriptInterface public String audioRoute() { return act.route != null ? act.route.status() : "{}"; }
+    @JavascriptInterface public void setAudioRoute(String mode) { act.runOnUiThread(() -> { if (act.route != null) act.route.setMode(mode); }); }
+    @JavascriptInterface public void setEarbudTap(boolean on) { act.runOnUiThread(() -> { if (act.route != null) act.route.setTap(on); }); }
+    @JavascriptInterface public void audioRouteRefresh() { act.runOnUiThread(() -> { if (act.route != null) act.route.refresh(); }); }
     @JavascriptInterface public String whisperStatus() { return whisper.status(); }
     @JavascriptInterface public void whisperDownload(String model) { whisper.download(model); }
     @JavascriptInterface public boolean whisperDeleteModel(String model) { return whisper.deleteModel(model); }

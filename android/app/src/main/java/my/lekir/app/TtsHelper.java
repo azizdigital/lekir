@@ -63,6 +63,10 @@ class TtsHelper {
         tts.setSpeechRate(rate);
         tts.setPitch(pitch);
         Bundle params = new Bundle();
+        /* earbud aktif: suara ikut saluran panggilan Bluetooth; jika tidak, saluran pembantu biasa */
+        tts.setAudioAttributes(new android.media.AudioAttributes.Builder()
+            .setUsage(AudioRoute.voiceToEarbud ? android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION : android.media.AudioAttributes.USAGE_ASSISTANT)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, String.valueOf(id));
     }
 

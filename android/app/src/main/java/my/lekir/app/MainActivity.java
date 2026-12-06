@@ -35,9 +35,11 @@ public class MainActivity extends Activity {
 
     WebView web;
     Bridge bridge;
+    AudioRoute route;
     private PermissionRequest pendingWebPermission;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingAlarmId;
+    private boolean pendingVoice = false;
     private boolean pageLoaded = false;
     private static final int REQ_PERMS = 41, REQ_FILE = 42;
 
@@ -93,6 +95,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
                 if (pendingAlarmId != null) { callJs("onAlarm", pendingAlarmId); pendingAlarmId = null; }
+                if (pendingVoice) { pendingVoice = false; web.postDelayed(() -> callJs("onEarbud", "voice", "start"), 4000); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -129,6 +132,7 @@ public class MainActivity extends Activity {
             });
         }
         bridge = new Bridge(this);
+        route = new AudioRoute(this);
         web.addJavascriptInterface(bridge, "AndroidBridge");
         askPermissions();
         handleIntent(getIntent());
@@ -143,12 +147,14 @@ public class MainActivity extends Activity {
         if (!hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
         if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
         if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (Build.VERSION.SDK_INT >= 31 && !hasPerm(Manifest.permission.BLUETOOTH_CONNECT)) need.add(Manifest.permission.BLUETOOTH_CONNECT);   // earbud
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_PERMS);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (route != null) route.refresh();
         if (pendingWebPermission != null) {
             List<String> ok = new ArrayList<>();
             for (String r : pendingWebPermission.getResources()) {
@@ -175,6 +181,11 @@ public class MainActivity extends Activity {
 
     void handleIntent(Intent intent) {
         if (intent == null) return;
+        /* butang pembantu earbud (tekan lama / ketik dua kali) → Android hantar VOICE_COMMAND */
+        if (Intent.ACTION_VOICE_COMMAND.equals(intent.getAction()) || "android.speech.action.VOICE_SEARCH_HANDS_FREE".equals(intent.getAction())) {
+            if (pageLoaded) callJs("onEarbud", "voice", intent.getAction()); else pendingVoice = true;
+            return;
+        }
         String id = intent.getStringExtra("alarmId");
         if (id == null) return;
         if (pageLoaded) callJs("onAlarm", id); else pendingAlarmId = id;
@@ -215,6 +226,12 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive(); }
 
     @Override
+    protected void onStart() { super.onStart(); if (route != null) route.setForeground(true); }
+
+    @Override
+    protected void onStop() { if (route != null) route.setForeground(false); super.onStop(); }
+
+    @Override
     protected void onResume() { super.onResume(); inForeground = true; current = this; web.onResume(); callJs("onResume"); }
 
     @Override
@@ -223,6 +240,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (bridge != null) bridge.shutdown();
+        if (route != null) { route.shutdown(); route = null; }
         if (current == this) current = null;
         super.onDestroy();
     }

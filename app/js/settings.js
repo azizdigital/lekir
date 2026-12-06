@@ -49,6 +49,9 @@
       ${isApk ? f.sel('voiceEngine', 'Suara mod biasa', [['lekir', L.persona.offlineReady() ? 'Dalam Lekir (offline, BM + English)' : 'Dalam Lekir (tiada dalam APK ini)'], ['google', 'Enjin Android (Google)']]) : ''}
       ${f.num('liveIdleSec', 'Tutup sesi Live selepas senyap (saat)')}
       ${f.sel('micMode', 'Mikrofon', [['wake', 'Wake word (panggil nama)'], ['ptt', 'Tekan untuk cakap sahaja'], ['open', 'Dengar terus (tanpa nama)']])}
+      ${isApk ? f.sel('audioRoute', 'Earbud Bluetooth', [['auto', 'Auto: mic + suara di earbud bila bersambung'], ['off', 'Matikan (ikut Android)']]) : ''}
+      ${isApk ? f.sw('earbudTap', 'Tap earbud = panggil / hentikan Lekir') : ''}
+      ${isApk ? `<p class="note" id="earbudNote">${earbudNote()}</p>` : ''}
       ${f.sel('lang', 'Bahasa dengar (mod biasa)', [['ms-MY', 'Bahasa Melayu'], ['en-US', 'English'], ['zh-CN', '中文'], ['ta-IN', 'தமிழ்'], ['ar-SA', 'العربية']])}
       ${f.num('rate', 'Kelajuan cakap (0.7 – 1.5)')}
       ${f.num('pitch', 'Nada suara (0.6 – 2)')}
@@ -116,7 +119,15 @@
     if (k === 'prayerZonePick') { const v = L.S.prayerZonePick; delete L.S.prayerZonePick; L.S.prayerZone = v; L.S.prayerZoneManual = !!v; L.save(); L.prayer.ready = false; L.prayer.load(); render(); }
     if (k === 'camera' || k === 'gestures') { (L.S.camera || L.S.gestures) ? L.camera.start('main') : L.camera.stop('main'); }
     if (k === 'micMode' || k === 'botName' || k === 'mainMode') L.app.resumeListening('settings');
+    if (k === 'audioRoute' || k === 'earbudTap') L.earbud && L.earbud.sync();
   }
+  function earbudNote() {
+    const s = (L.earbud && L.earbud.info) || {};
+    if (s.perm === false) return L.t('Benarkan "Peranti berdekatan" untuk Lekir di setting Android.');
+    if (!s.earbud) return L.t('Tiada earbud bersambung.');
+    return L.t('Earbud: ') + (s.name || '') + ' · ' + (s.active ? L.t('mic + suara di earbud') : (s.state || ''));
+  }
+  L.on('earbud', () => { const n = document.getElementById('earbudNote'); if (n) n.textContent = earbudNote(); });
   $('settingsBody').addEventListener('change', async e => {
     const el = e.target, k = el.dataset && el.dataset.k;
     if (k) {
