@@ -23,6 +23,9 @@ Pemilik: azizdigital (Malaysia, BM + English). Jawab dalam Bahasa Melayu santai 
 - Fakta ingatan `secret: true` tidak boleh dihantar ke mana-mana AI (`L.tasks.promptFacts()` sudah menapis).
 - Teks UI ditulis dalam Bahasa Melayu. Setiap teks baharu perlu terjemahan English dalam `app/js/i18n.js` (phone) atau `hub/ui/panel-i18n.js` (panel Hub).
 - Bank jawapan offline: `app/js/qa/*.js` (250 entri). Hanya fakta yang jarang berubah; jangan tambah perkara semasa (harga, pemimpin semasa, berita).
+- Teks yang digabung dengan nilai (contoh `'Saya: ' + x`) tak dapat diterjemah: panggil `L.t()` pada bahagian tetap sahaja, atau tambah corak dalam senarai regex `i18n.js`. Kunci kamus tidak boleh berakhir dengan ruang (`t()` memangkas).
+- Tarikh harian guna `L.localDay()` (bukan `toISOString()`, iaitu UTC). Rakaman mesyuarat di phone dipadam hanya selepas `recSaved` dengan `complete` dan `seconds` sepadan.
+- Langkah CI yang guna paip dengan `grep`: tetapkan `shell: bash` (pipefail) dan elak `grep -q` (SIGPIPE).
 
 ## Uji
 - Hub: `cd hub && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && npm test`
