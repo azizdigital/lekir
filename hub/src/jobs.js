@@ -15,7 +15,7 @@ function parseWhen(when) {
   if (!t) return null;
   let h = +t[1]; const m = +t[2];
   if ((t[3] === 'pm' || t[3] === 'petang' || t[3] === 'malam') && h < 12) h += 12;
-  if (t[3] === 'am' && h === 12) h = 0;
+  if ((t[3] === 'am' || t[3] === 'pagi' || t[3] === 'malam') && h === 12) h = 0;   // 12 malam / 12 pagi = tengah malam
   if (h > 23 || m > 59) return null;
   const time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   const once = s.match(/(\d{4}-\d{2}-\d{2})/);

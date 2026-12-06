@@ -180,7 +180,7 @@
 
   /* ---------------- cuaca ---------------- */
   const WMO = c => c === 0 ? ['Cerah', 'sun'] : c <= 2 ? ['Cerah berawan', 'cloud-sun'] : c === 3 ? ['Mendung', 'cloud'] : c <= 48 ? ['Berkabus', 'fog']
-    : c <= 57 ? ['Gerimis', 'drizzle'] : c <= 67 ? ['Hujan', 'rain'] : c <= 77 ? ['Salji', 'snow'] : c <= 82 ? ['Hujan lebat', 'rain'] : ['Ribut petir', 'storm'];
+    : c <= 57 ? ['Gerimis', 'drizzle'] : c <= 67 ? ['Hujan', 'rain'] : c <= 77 ? ['Salji', 'snow'] : c === 80 ? ['Hujan renyai', 'drizzle'] : c === 81 ? ['Hujan', 'rain'] : c === 82 ? ['Hujan lebat', 'rain'] : c <= 86 ? ['Salji', 'snow'] : ['Ribut petir', 'storm'];   // WMO 80-82 hujan lebat sedikit-sederhana-lebat, 85-86 salji
   const W = L.weather = { now: null, at: 0 };
   W.load = async (force) => {
     if (!force && Date.now() - W.at < 20 * 60000) return;

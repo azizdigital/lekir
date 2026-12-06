@@ -92,7 +92,7 @@ async function loadStatus() {
 function renderClients(list) {
   $('stDevices').textContent = list.length;
   $('stDevicesNote').textContent = list.length ? list.map(c => c.name).join(', ') : 'Belum ada phone';
-  $('devList').innerHTML = list.length ? list.map(c => `<div class="item"><span class="dot"></span><div class="grow"><b>${esc(c.name)}</b><small>${esc(c.platform)} · ${esc(c.via)}${c.ip ? ' · ' + esc(c.ip) : ''} · ${ago(c.since)}</small></div>
+  $('devList').innerHTML = list.length ? list.map(c => `<div class="item"><span class="dot"></span><div class="grow"><b>${esc(c.name)}</b><small>${esc(c.platform)} · ${esc(c.via)}${c.ip ? ' · ' + esc(c.ip) : ''} · <span>${ago(c.since)}</span></small></div>
     ${c.via === 'local' ? '' : `<button class="btn ghost small" data-kick="${esc(c.key)}">Putuskan</button><button class="btn ghost small danger" data-block="${esc(c.deviceId)}">Sekat</button>`}</div>`).join('')
     : '<p class="muted">Tiada phone bersambung. Pergi ke <a href="#" data-goto="pair">Pair phone</a>.</p>';
   renderBlocked();
@@ -123,14 +123,16 @@ async function loadQr() {
   $('qrUrls').innerHTML = q.urls.map(u => `<li>${esc(u)}</li>`).join('');
   $('fp').textContent = q.fingerprint.match(/.{1,4}/g).join(' ');
   const p = $('pairNet');
-  if (q.urls.length <= 1) { p.className = 'callout warn'; p.textContent = 'Tiada hotspot PC atau WiFi dipercayai sekarang. QR ini hanya untuk kabel USB. Hidupkan hotspot PC atau tanda WiFi rumah di Tetapan, kemudian muat semula QR.'; }
+  const net = q.urls.filter(u => !u.includes('//127.0.0.1:')), usb = q.urls.length > net.length;   // ikut jenis alamat, bukan bilangan
+  if (!q.urls.length) { p.className = 'callout warn'; p.textContent = 'Tiada cara phone boleh bersambung sekarang. Hidupkan hotspot PC, tanda WiFi rumah atau benarkan kabel USB di Tetapan, kemudian muat semula QR.'; }
+  else if (!net.length) { p.className = 'callout warn'; p.textContent = 'Tiada hotspot PC atau WiFi dipercayai sekarang. QR ini hanya untuk kabel USB. Hidupkan hotspot PC atau tanda WiFi rumah di Tetapan, kemudian muat semula QR.'; }
   else { p.className = 'callout'; p.textContent = q.trusted ? `WiFi "${q.ssid}" dipercayai. Phone dalam WiFi yang sama boleh bersambung.` : 'Phone boleh bersambung melalui hotspot PC ini.'; }
 }
 $('btnQrRefresh').onclick = loadQr;
 $('btnRotate').onclick = async () => { if (confirm('Tukar token? Semua phone akan terputus dan perlu imbas QR baharu.')) { await safe(() => call('rotateToken'), 'Token ditukar'); loadQr(); } };
 
 /* ---------- deck ---------- */
-const PC_CMDS = { mic_toggle: 'Mic hidup/tutup', mic_mute: 'Tutup mic', mic_unmute: 'Buka mic', volume_up: 'Volume naik', volume_down: 'Volume turun', mute: 'Senyap', play_pause: 'Main / jeda', next: 'Lagu seterusnya', prev: 'Lagu sebelum', stop_media: 'Henti muzik', screenshot: 'Tangkap skrin', lock: 'Kunci PC', open_folder: 'Buka folder Lekir', shutdown: 'Tutup PC', restart: 'Restart PC', cancel_shutdown: 'Batal tutup PC' };
+const PC_CMDS = { mic_toggle: 'Mic hidup/tutup', mic_mute: 'Tutup mic', mic_unmute: 'Buka mic', volume_up: 'Volume naik', volume_down: 'Volume turun', mute: 'Senyapkan PC', play_pause: 'Main / jeda', next: 'Lagu seterusnya', prev: 'Lagu sebelum', stop_media: 'Henti muzik', screenshot: 'Tangkap skrin', lock: 'Kunci PC', open_folder: 'Buka folder Lekir', shutdown: 'Tutup PC', restart: 'Restart PC', cancel_shutdown: 'Batal tutup PC' };
 const OBS_REQ = { ToggleRecord: 'Mula/henti rakam', ToggleStream: 'Mula/henti live', ToggleRecordPause: 'Jeda rakaman', SetCurrentProgramScene: 'Tukar scene', ToggleInputMute: 'Mute input (mic)' };
 const TYPES = { pc: 'Kawalan PC', obs: 'OBS', url: 'Buka laman web', app: 'Buka app', text: 'Taip teks', keys: 'Tekan kekunci', claude: 'Tanya Claude / AI' };
 const svg = n => `<svg viewBox="0 0 24 24"><path d="${ICONS[n] || ICONS.more}"/></svg>`;
@@ -145,7 +147,7 @@ function renderDeck() {
 $('deckTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { deckPage = +b.dataset.i; selBtn = null; renderDeck(); } });
 $('deckGrid').addEventListener('click', e => { const b = e.target.closest('.dbtn'); if (b) { selBtn = deck.pages[deckPage].buttons[+b.dataset.i]; renderDeck(); } });
 $('btnBtnAdd').onclick = () => { const b = { id: 'b' + Math.random().toString(36).slice(2, 8), label: 'Butang baharu', icon: 'more', say: [], action: { type: 'pc', cmd: 'play_pause' } }; deck.pages[deckPage].buttons.push(b); selBtn = b; renderDeck(); };
-$('btnPageAdd').onclick = async () => { const n = await ask('Nama halaman:', 'Halaman ' + (deck.pages.length + 1)); if (n) { deck.pages.push({ id: 'p' + Date.now().toString(36), name: n, buttons: [] }); deckPage = deck.pages.length - 1; renderDeck(); } };
+$('btnPageAdd').onclick = async () => { const n = await ask('Nama halaman:', (window.panelI18n ? panelI18n.t('Halaman') : 'Halaman') + ' ' + (deck.pages.length + 1)); if (n) { deck.pages.push({ id: 'p' + Date.now().toString(36), name: n, buttons: [] }); deckPage = deck.pages.length - 1; renderDeck(); } };
 $('btnPageRename').onclick = async () => { const p = deck.pages[deckPage]; const n = await ask('Nama halaman:', p.name); if (n) { p.name = n; renderDeck(); } };
 $('btnPageDel').onclick = () => { if (deck.pages.length > 1 && confirm('Padam halaman ini?')) { deck.pages.splice(deckPage, 1); deckPage = 0; selBtn = null; renderDeck(); } };
 $('btnDeckSave').onclick = () => safe(() => call('deck:save', deck), 'Deck disimpan dan dihantar ke phone');

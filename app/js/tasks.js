@@ -29,7 +29,7 @@
   }
   function nativeSchedule(it) {
     if (!L.native || !L.native.scheduleAlarm) return;
-    try { L.native.scheduleAlarm(it.id, it.at, it.kind === 'reminder' ? 'Peringatan Lekir' : it.kind === 'timer' ? 'Timer Lekir' : 'Alarm Lekir', it.text || '', it.kind !== 'reminder'); } catch (e) {}
+    try { L.native.scheduleAlarm(it.id, it.at, L.t(it.kind === 'reminder' ? 'Peringatan Lekir' : it.kind === 'timer' ? 'Timer Lekir' : 'Alarm Lekir'), it.text || '', it.kind !== 'reminder'); } catch (e) {}
   }
   function nativeCancel(id) { if (L.native && L.native.cancelAlarm) try { L.native.cancelAlarm(id); } catch (e) {} }
 
@@ -129,7 +129,7 @@
       const h = now.getHours();
       const en = L.S.uiLang === 'en', nm = L.S.userName ? ' ' + L.S.userName : '';
       parts.push(en ? `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}${nm}!` : `${h < 12 ? 'Selamat pagi' : h < 15 ? 'Selamat tengah hari' : h < 19 ? 'Selamat petang' : 'Selamat malam'}${nm}!`);
-      if (L.weather && L.weather.now) parts.push(en ? `Weather now: ${L.weather.now.short}.` : `Cuaca sekarang ${L.weather.now.short}.`);
+      if (L.weather && L.weather.now) parts.push(en ? `Weather now: ${L.weather.now.temp}°C, ${L.t(L.weather.now.desc || '').toLowerCase()}.` : `Cuaca sekarang ${L.weather.now.short}.`);
       if (L.prayer) { const n = L.prayer.next(); if (n) parts.push(en ? `Next prayer: ${n.name} at ${L.fmtTime(new Date(n.at))}.` : `Solat seterusnya ${n.name} pukul ${L.fmtTime(new Date(n.at))}.`); }
       const today = T.todayList();
       if (today.length) parts.push((en ? `You have ${today.length} reminder${today.length > 1 ? 's' : ''} today: ` : `Hari ni ada ${today.length} peringatan: `) + today.slice(0, 3).map(i => `${i.text} ${en ? 'at' : 'pukul'} ${L.fmtTime(new Date(i.at))}`).join(', ') + '.');

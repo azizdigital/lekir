@@ -37,7 +37,7 @@ Permintaan dengan `reqId` dibalas dengan `{t:'reply', reqId, ok, text?, error?, 
 | `devPush` | `repo`, `devId` | `text` |
 | `job` | `op:'add'|'list'|'remove'`, `when`, `prompt`, `id` | `id`/`jobs` |
 | `wake` | `ts` | `wakeGrant{ok}` (satu phone sahaja menang dalam 2.5 s) |
-| `rec` | `op:'start'|'chunk'|'stop'|'abort'`, `id`, `title`, `seq`, `data` (PCM16 16 kHz mono, base64). Muat naik dari phone: `start{upload:true, startedAt}`, `stop{segments?, seconds}` | `transcript` (langsung), `recAck` (muat naik), `recSaved` |
+| `rec` | `op:'start'|'chunk'|'stop'|'abort'`, `id`, `title`, `seq`, `data` (PCM16 16 kHz mono, base64). Muat naik dari phone: `start{upload:true, startedAt}`, `stop{segments?, seconds}` (phone juga menghantar `title`/`startedAt` dalam `stop`; Hub mengabaikannya dan guna nilai dari `start`) | `transcript` (langsung), `recAck` (muat naik), `recSaved` |
 | `focus` | `op:'start'|'stop'`, `minutes` | — |
 | `ping` | — | `pong` |
 
@@ -45,7 +45,7 @@ Permintaan dengan `reqId` dibalas dengan `{t:'reply', reqId, ok, text?, error?, 
 
 | t | Medan |
 |---|---|
-| `welcome` | `hub{name,version}`, `shared{userName,liveVoice,geminiKey?,groqKey?}`, `deck`, `apps`, `memory{facts}`, `peers`, `skills[{name,description}]` |
+| `welcome` | `hub{name,version}`, `shared{userName,liveVoice,geminiKey?,groqKey?}`, `deck`, `apps`, `memory{facts}`, `peers`, `whisper` (true jika whisper.cpp & model sedia di PC; phone simpan sebagai `hubWhisper`), `skills[{name,description}]` |
 | `stats` | `cpu`, `ram`, `battery`, `charging`, `vol`, `mic` (setiap 5 s) |
 | `media` | `title`, `artist`, `status`, `app` |
 | `deck` | `deck{pages[{id,name,buttons[{id,label,icon,say,state}]}]}` |
@@ -61,7 +61,7 @@ Permintaan dengan `reqId` dibalas dengan `{t:'reply', reqId, ok, text?, error?, 
 | `typing` | `active` |
 | `transcript` | `id`, `segments[{start,end,time,text}]`, `done?`, `file?` |
 | `recAck` | `id`, `seq` — cebisan muat naik diterima mengikut turutan (phone hantar sehingga 6 belum diakui) |
-| `recSaved` | `id`, `file`, `segments?` (jika Hub yang transkrip), `minutes` — rakaman selamat di PC; phone padam audionya |
+| `recSaved` | `id`, `file`, `segments?` (jika Hub yang transkrip), `minutes`, `seconds`, `complete` (false jika cebisan hilang) — rakaman selamat di PC; phone padam audionya hanya bila `complete` dan `seconds` sepadan, jika tidak ia hantar semula |
 
 ### Mesyuarat offline di phone
 

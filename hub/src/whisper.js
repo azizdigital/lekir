@@ -192,7 +192,7 @@ class Whisper extends EventEmitter {
     const offset = s.segStart; s.segStart += pcm.length / 2 / RATE;
     if (pcm.length < RATE) return; // < 0.5 s
     if (!this.ready()) return;
-    const wav = path.join(paths.file('rakaman'), `${s.id}-${Math.round(offset)}.wav`);
+    const wav = path.join(paths.file('rakaman'), `${String(s.id).replace(/[^\w.-]/g, '_')}-${Math.round(offset)}.wav`);   // sama seperti pcmFile
     fs.writeFileSync(wav, Buffer.concat([wavHeader(pcm.length), pcm]));
     /* satu kegagalan tidak boleh "meracun" barisan: this.queue sentiasa janji yang berjaya */
     this.queue = this.queue.catch(() => {}).then(async () => {
@@ -254,7 +254,7 @@ class Whisper extends EventEmitter {
   writeText(base, title, segs) {
     const txt = `${title}\n${util.stamp()}\n\n` + segs.map(x => `[${x.time}] ${x.text}`).join('\n') + '\n';
     fs.writeFileSync(base + '.txt', txt, 'utf8');
-    const t = s => util.hms(s) + ',' + String(Math.round((s % 1) * 1000)).padStart(3, '0');
+    const t = s => { const ms = Math.round(s * 1000); return util.hms(Math.floor(ms / 1000)) + ',' + String(ms % 1000).padStart(3, '0'); };   // tiada ',1000'
     fs.writeFileSync(base + '.srt', segs.map((x, i) => `${i + 1}\n${t(x.start)} --> ${t(x.end)}\n${x.text}\n`).join('\n'), 'utf8');
   }
 

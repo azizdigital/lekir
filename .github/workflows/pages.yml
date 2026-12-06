@@ -28,6 +28,10 @@ jobs:
         with:
           node-version: '20'
       - run: ./scripts/vendor-mediapipe.sh
+      - name: Maklumat binaan (versi pada splash)
+        run: |
+          printf "/* Ditulis oleh GitHub Actions (Pages) */\nwindow.LEKIR_BUILD = { version: 'web', build: '%s', date: '%s' };\n" "${GITHUB_SHA::7}" "$(date -u +%F)" > app/js/build.js
+          cat app/js/build.js
       - uses: actions/configure-pages@v5
         with:
           enablement: true

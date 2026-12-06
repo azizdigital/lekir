@@ -16,7 +16,7 @@ let done = false;
 if (process.env.LEKIR_HUB_CHILD) process.exit(0);   // kerja yang dimulakan oleh hub sendiri
 async function run() {
   if (done) return; done = true;
-  let j = {}; try { j = JSON.parse(input || '{}'); } catch (e) {}
+  let j = {}; try { j = JSON.parse(input || '{}'); } catch (e) { return process.exit(0); }   // input separuh (stdin lambat): abaikan, jangan lapor salah
   const project = j.cwd ? path.basename(j.cwd) : '';
   let text;
   if (j.hook_event_name === 'Notification') text = j.message || 'Claude Code perlukan perhatian awak.';

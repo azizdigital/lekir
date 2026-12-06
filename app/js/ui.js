@@ -27,6 +27,9 @@
       $('startLabel').textContent = `Tekan untuk bangunkan ${L.S.botName}`;
       $('typeInput').placeholder = `Taip mesej untuk ${L.S.botName}...`;
       document.title = L.S.botName;
+      /* label gaya HUD: ikut bahasa & nama robot (dulu tetap 'ANDA ›' / 'LEKIR ›' dalam CSS) */
+      $('userText').dataset.who = L.t('ANDA'); $('botText').dataset.who = String(L.S.botName || 'Lekir').toUpperCase();
+      /* tema CSS ikut gaya semasa (gaya ikut masa) */
     },
     show(name) {
       if (name === 'qibla') { $('menu').hidden = true; L.qibla.open(); return; }
@@ -78,6 +81,7 @@
       L.sound.ringStop(); $('alarm').hidden = true;
       if (snooze && alarmItem) L.tasks.add('alarm', { text: alarmItem.text, inMinutes: 5 });
       alarmItem = null;
+      L.emit('alarmStop');   // wake word terus hidup semula (dulu tunggu pengawal 15 s)
     },
     alarmOn: () => !!alarmItem,
 
@@ -88,7 +92,7 @@
       $('bigDate').textContent = L.fmtDate(now) + (L.prayer.hijri ? ' · ' + L.prayer.hijri : '');
       const w = L.weather.now;
       $('weatherLine').textContent = w ? `${w.temp}°C · ${w.desc} · hujan ${w.rain}% · ${w.place}` : '';
-      $('zoneLabel').textContent = 'Waktu solat' + (L.prayer.zone ? ' · ' + L.prayer.zone : '');
+      $('zoneLabel').textContent = L.t('Waktu solat') + (L.prayer.zone ? ' · ' + L.prayer.zone : '');
       $('zoneSrc').textContent = L.prayer.source === 'kira' ? 'Kiraan' : 'JAKIM';
       $('zoneSrc').title = L.prayer.source === 'kira' ? L.t('Kiraan dalam phone (kaedah JAKIM, beza 1-2 minit). Data rasmi dimuat bila ada internet.') : '';
       const nx = L.prayer.next(), cur = L.prayer.current();
@@ -116,13 +120,13 @@
       $('deckHint').textContent = L.link.connected ? `Atau cakap: “${L.S.botName}, ${(data.pages[0].buttons[0] || {}).label || 'mute mic'}”` : 'Sambung Hub PC untuk butang PC';
       const page = data.pages[deckPage];
       $('deckGrid').innerHTML = page.buttons.map(b => `<button class="deck-btn ${b.state === 'on' ? 'on' : ''} ${b.state === 'red' ? 'red' : ''}" data-id="${L.esc(b.id)}">
-        <svg viewBox="0 0 24 24"><path d="${L.deck.icons[b.icon] || L.deck.icons.app}"/></svg><span>${L.esc(b.label)}</span>${b.hold ? '<span class="tag">tahan</span>' : ''}</button>`).join('');
+        <svg viewBox="0 0 24 24"><path d="${L.deck.icons[b.icon] || L.deck.icons.app}"/></svg><span>${L.esc(b.label)}</span>${b.hold ? '<span class="tag">' + L.t('tahan') + '</span>' : ''}</button>`).join('');
     },
 
     /* ---- app ---- */
     renderApps() {
       const apps = (L.link.apps || window.LEKIR_APPS || []);
-      $('appList').innerHTML = apps.map((a, i) => `<button class="app-card" data-i="${i}"><b>${L.esc(a.name)}</b><span>${L.esc(a.desc || a.url)}</span></button>`).join('');
+      $('appList').innerHTML = apps.map((a, i) => `<button class="app-card" data-i="${i}"><b>${L.esc(a.name)}</b><span>${L.esc(a.desc ? L.t(a.desc) : a.url)}</span></button>`).join('');
     },
     openApp(app) {
       $('appTitle').textContent = app.name; $('appFrame').src = app.url; $('appViewer').hidden = false;
@@ -143,13 +147,13 @@
       $('trFrom').value = L.S.translateFrom; $('trTo').value = L.S.translateTo;
       $('trMode').textContent = L.online() ? 'Online · Gemini' : (L.translate.offlineAvailable() ? 'Offline · ML Kit' : 'Offline tidak tersedia');
       const SHORT = { ms: 'BM', en: 'English', zh: '中文', ta: 'தமிழ்', ar: 'العربية' };
-      $('trLabelA').textContent = 'Saya: ' + SHORT[L.S.translateFrom];
-      $('trLabelB').textContent = 'Dia: ' + SHORT[L.S.translateTo];
+      $('trLabelA').textContent = L.t('Saya:') + ' ' + SHORT[L.S.translateFrom];
+      $('trLabelB').textContent = L.t('Dia:') + ' ' + SHORT[L.S.translateTo];
     },
     trAdd(who, from, src, to, out) {
       const div = document.createElement('div');
-      div.innerHTML = `<div class="tr-card"><small>${L.esc(who)} · ${L.esc(L.translate.LANGS[from])}</small><div class="t">${L.esc(src)}</div></div>
-        <div class="tr-card out"><small>${L.esc(L.S.botName)} · ${L.esc(L.translate.LANGS[to])}</small><div class="t">${L.esc(out.text)}</div>${out.roman ? `<div class="r">${L.esc(out.roman)}</div>` : ''}</div>`;
+      div.innerHTML = `<div class="tr-card"><small>${L.esc(L.t(who))} · ${L.esc(L.t(L.translate.LANGS[from]))}</small><div class="t">${L.esc(src)}</div></div>
+        <div class="tr-card out"><small>${L.esc(L.S.botName)} · ${L.esc(L.t(L.translate.LANGS[to]))}</small><div class="t">${L.esc(out.text)}</div>${out.roman ? `<div class="r">${L.esc(out.roman)}</div>` : ''}</div>`;
       $('trLog').appendChild(div); $('trLog').scrollTop = 1e6;
     },
 
@@ -169,7 +173,7 @@
       $('meetLog').innerHTML = segs.map(s => `<div class="seg"><time>${L.esc(s.time || '')}</time><span>${L.esc(s.text)}</span></div>`).join('') || '<p class="note">Transkrip akan muncul di sini.</p>';
       const ST = {
         recording: ['● Merakam', 'warn'], refining: ['Mengemas transkrip', ''], ready: ['Menunggu PC', 'warn'], uploading: ['Menghantar ke PC', ''],
-        hub: ['PC sedang proses', ''], saved: ['Disimpan di PC ✓', 'ok'], error: ['Gagal', 'warn']
+        hub: ['PC sedang memproses', ''], saved: ['Disimpan di PC ✓', 'ok'], error: ['Gagal', 'warn']
       };
       $('meetList').innerHTML = list.map(m => {
         const st = ST[m.status] || [m.status, ''], pct = m.progress != null ? ` ${m.progress}%` : '';
@@ -185,7 +189,7 @@
 
     /* ---- ingatan ---- */
     renderMemory() {
-      $('memList').innerHTML = L.tasks.facts().map(f => `<div class="mem"><span>${L.esc(f.text)}${f.secret ? '<span class="secret">rahsia</span>' : ''}</span><button data-forget="${L.esc(f.id)}">Padam</button></div>`).join('') || '<p class="note">Belum ada ingatan.</p>';
+      $('memList').innerHTML = L.tasks.facts().map(f => `<div class="mem"><span>${L.esc(f.text)}${f.secret ? '<span class="secret">' + L.t('rahsia') + '</span>' : ''}</span><button data-forget="${L.esc(f.id)}">Padam</button></div>`).join('') || '<p class="note">Belum ada ingatan.</p>';
     }
   };
 
@@ -266,6 +270,7 @@
   L.on('meeting', () => { if (screen === 'meeting') U.renderMeeting(); });
   L.on('meetings', () => { if (screen === 'meeting') U.renderMeeting(); });
   L.on('toast', (m) => U.toast(m));
+  setInterval(() => { if (document.body.dataset.look !== L.face.look()) U.applyLook(); }, 60000);   // gaya ikut masa: tema CSS juga bertukar
   setInterval(() => {
     $('clockSmall').textContent = L.fmtTime(new Date());
     if (L.face.hudMode) U.renderClock();

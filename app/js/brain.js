@@ -139,7 +139,8 @@
     }
     /* waktu solat: internet hanya bila diarah */
     if (/\b(kemas\s*kini|update|muat(\s+turun)?|ambil|dapatkan|refresh|segarkan)\b.*\b(waktu\s+)?solat\b|\bwaktu\s+solat\b.*\b(jakim|rasmi|online|internet)\b|\bupdate\s+prayer\s+times?\b/.test(t)) {
-      L.prayer.updateOnline().then(msg => { msg = L.t(msg); L.ui.toast && L.ui.toast(msg, 5000); L.tts.speak(msg); });
+      L.prayer.updateOnline().then(msg => { msg = L.t(msg); L.ui.toast && L.ui.toast(msg, 5000); L.tts.speak(msg); })
+        .catch(e => { L.diag && L.diag.mark('solat: kemas kini gagal', String(e && e.message || e)); const m = L.t('Gagal kemas kini waktu solat. Cuba lagi bila ada internet.'); L.ui.toast && L.ui.toast(m, 5000); L.tts.speak(m); });
       return { text: 'Okay, saya muat waktu solat rasmi JAKIM sekarang.', emotion: 'happy' };
     }
     /* arah kiblat (kiraan dalam phone, tanpa internet) */
@@ -214,7 +215,7 @@
       const url = L.tools.findAudio(m[1]); if (url) { L.ui.playAudio(url, m[1]); return { text: '', emotion: 'love', silent: true }; }
     }
     /* butang "Ini apa?" disebut dengan suara: terus ke AI (alat look → kamera), bukan tekan butang (ia tanya semula & diabaikan kerana sibuk) */
-    if (L.deck) { const b = L.deck.match(t); if (b && b.id !== 'lekir:look') { L.deck.press(b); return { text: `${b.label}.`, emotion: 'happy' }; } }
+    if (L.deck) { const b = L.deck.match(t); if (b && b.id !== 'lekir:look') { L.deck.press(b); return { text: `${L.t(b.label)}.`, emotion: 'happy' }; } }
     const secret = L.tasks.localSecretAnswer(text); if (secret) return { text: `Yang saya ingat: ${secret}.`, emotion: 'wink' };
     return null;
   }
@@ -225,7 +226,7 @@
     if (c === 'key') return 'Kunci AI ditolak. Semak semula kunci dalam Settings.';
     if (c === 'quota') return 'Had percuma AI dah habis buat masa ni. Cuba lagi sekejap.';
     if (c === 'credit') return 'Kredit Claude dah habis.';
-    if (!L.online()) return 'Tiada internet. Saya masih boleh buat jam, timer, reminder dan waktu solat.';
+    if (!L.online()) return 'Tiada internet. Saya masih boleh buat jam, timer, reminder, waktu solat dan jawapan offline.';
     return 'Alamak, otak saya tersangkut sekejap. Cuba lagi?';
   }
 
@@ -253,7 +254,7 @@
   async function claudeRaw(messages, system, imageB64) {
     if (L.S.useHubClaude && L.link.connected) {
       const convo = messages.slice(-6).map(m => `${m.role === 'user' ? 'Owner' : 'Lekir'}: ${m.content}`).join('\n');
-      const r = await L.link.request('claude', { system, prompt: convo, image: imageB64 || null }, 180000);
+      const r = await L.link.request('claude', { system, prompt: convo, image: imageB64 || null }, 320000);   // Hub beri Claude Code sehingga 300 s bila guna skill
       L.usage('claude'); return r.text || '';
     }
     return claudeApi(messages, system, imageB64);

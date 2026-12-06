@@ -323,6 +323,7 @@
     mode = 'talk'; refreshStatus(); await L.tts.speak(text); U.bubble(null, null, 6000);
     mode = 'idle'; scheduleWake();
   }
+  L.on('alarmStop', () => scheduleWake());
   L.on('missed', (it) => U.toast(L.t('Terlepas semasa phone mati') + `: ${it.text || it.kind}`, 8000));
   L.on('fire', (it) => {
     if (it.kind === 'reminder') { L.sound.chirp('chime'); setTimeout(() => announce(`Peringatan${L.S.userName ? ' ' + L.S.userName : ''}: ${it.text}`), 1400); }
@@ -351,7 +352,7 @@
     const r = L.tasks.add(['reminder', 'alarm', 'timer'].includes(m.kind) ? m.kind : 'reminder', { text: m.text, at: m.at, inMinutes: m.inMinutes, repeat: m.repeat });
     if (r.ok) { L.sound.chirp('done'); L.ui.toast(`Peringatan dari PC: ${m.text} (${r.when})`); }
   });
-  L.on('confirmOpen', (text, speak) => { if (speak && mode !== 'live') L.tts.speak(text.split('\n')[0] + ' Ya atau tak?').then(() => { if (U.confirmOpen() && mode !== 'live') listenCommand(false); }); });
+  L.on('confirmOpen', (text, speak) => { if (speak && mode !== 'live') L.tts.speak(L.t(text.split('\n')[0]) + ' ' + L.t('Ya atau tak?')).then(() => { if (U.confirmOpen() && mode !== 'live') listenCommand(false); }); });
 
   /* ---------------- pengawal mod: jangan biar Lekir tersangkut "Mendengar" / "Berfikir" / "Bercakap" ---------------- */
   let lastMode = '', modeSince = Date.now();

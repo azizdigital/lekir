@@ -30,7 +30,7 @@
       ${f.text('botName', 'Nama robot (juga wake word)')}
       ${f.text('userName', 'Nama awak')}
       ${f.sel('personality', 'Personaliti', [['campur', 'Campur (ikut situasi)'], ['ceria', 'Ceria & kelakar'], ['tenang', 'Tenang & sopan'], ['nakal', 'Nakal sikit']])}
-      ${f.text('deviceName', 'Nama phone ini', 'Contoh: P30 Meja kerja. Dipapar di Hub PC.')}
+      ${f.text('deviceName', 'Nama phone ini', 'Contoh: P30 Meja kerja. Dipaparkan di Hub PC.')}
       <h3>Otak AI</h3>
       ${f.text('geminiKey', 'Kunci Gemini (percuma)', 'Dapatkan di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Diperlukan untuk Mod Live dan sembang.', 'password')}
       ${f.text('groqKey', 'Kunci Groq (percuma, backup)', 'Dapatkan di <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.', 'password')}
@@ -121,7 +121,7 @@
   });
 
   function apply(k) {
-    if (['look', 'lookByTime', 'eyeColor'].includes(k)) L.ui.applyLook();
+    if (['look', 'lookByTime', 'eyeColor', 'botName'].includes(k)) L.ui.applyLook();   // botName: label, placeholder & tajuk
     if (k === 'uiLang') { L.i18n.set(L.S.uiLang); render(); }
     if (k === 'meetModel') render();
     if (k === 'persona' || k === 'voiceEngine') { L.persona.sync(); if (k === 'persona') { render(); if (L.live && L.live.active && L.live.active()) L.live.stop(); } }
@@ -145,7 +145,7 @@
     const s = (L.earbud && L.earbud.info) || {};
     if (s.perm === false) return L.t('Benarkan "Peranti berdekatan" untuk Lekir di setting Android.');
     if (!s.earbud) return L.t('Tiada earbud bersambung.');
-    return L.t('Earbud: ') + (s.name || '') + ' · ' + (s.active ? L.t('mic + suara di earbud') : (s.state || ''));
+    return L.t('Earbud:') + ' ' + (s.name || '') + ' · ' + (s.active ? L.t('mic + suara di earbud') : (s.state || ''));
   }
   L.on('earbud', () => { const n = document.getElementById('earbudNote'); if (n) n.textContent = earbudNote(); });
   $('settingsBody').addEventListener('change', async e => {
@@ -173,7 +173,7 @@
     if (id === 'btnWhDl') { L.whisperLocal.download(L.S.meetModel); L.ui.toast(L.t('Memuat turun model transkrip…'), 4000); setTimeout(render, 800); }
     if (id === 'btnWhDel' && await L.ui.confirm(L.t('Padam model transkrip ini dari phone?'))) { L.whisperLocal.remove(L.S.meetModel); render(); }
     if (id === 'btnTtsSettings') L.native.openSettings('tts');
-    if (id === 'btnDiagShow') { const o = L.$('diagOut'); o.hidden = false; o.textContent = L.diag.lines(30).join('\n') || '(kosong)'; }
+    if (id === 'btnDiagShow') { const o = L.$('diagOut'); o.hidden = false; o.textContent = L.diag.lines(30).join('\n') || L.t('(kosong)'); }
     if (id === 'btnDiagCopy' || id === 'btnDiagPrev') {
       const txt = L.diag.report(id === 'btnDiagPrev');
       let ok = false;

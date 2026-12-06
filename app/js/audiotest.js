@@ -31,7 +31,7 @@
     D('ujian bunyi', where);
     try { L.sound.chirp('wake'); } catch (e) {}
     await L.sleep(600);
-    const line = L.S.uiLang === 'en' ? 'Sound test. If you can hear my voice clearly, the speaker works.' : 'Ujian bunyi. Kalau awak dengar suara saya dengan jelas, bunyi berfungsi.';
+    const line = L.S.uiLang === 'en' ? `Sound test. This is ${L.S.botName || 'Lekir'}. If you can hear my voice clearly, the speaker works.` : `Ujian bunyi. Ini ${L.S.botName || 'Lekir'}. Kalau awak dengar suara saya dengan jelas, bunyi berfungsi.`;
     try { await L.tts.speak(line); } catch (e) {}
     show(`<b>${T('Bunyi sepatutnya keluar di')}:</b> ${esc(where)}<br>${T('Dengar suara Lekir di tempat itu? Jika tidak, bunyi tersalah laluan: hantar log kepada Claude.')}`);
   }
@@ -94,7 +94,7 @@
   /* ---------- 3. Google dengar (pengecaman suara mod biasa / wake word) ---------- */
   function google() {
     if (!L.stt || !L.stt.available) { show(T('Pengecaman suara Google tiada pada peranti ini.')); return; }
-    show(`<b>${T('Bercakap sekarang')}</b>: ${T('sebut "Lekir, pukul berapa sekarang?"')}<br>${T('Mic')}: ${esc(route())}`);
+    show(`<b>${T('Bercakap sekarang')}</b>: ${T(`sebut "${L.S.botName || 'Lekir'}, pukul berapa sekarang?"`)}<br>${T('Mic')}: ${esc(route())}`);
     let got = '';
     L.stt.start({
       lang: L.S.lang, purpose: 'command',
@@ -103,7 +103,7 @@
       onEnd: (t) => {
         t = t || got; D('ujian google', t || '(tiada)');
         const wake = t && L.wake && L.wake.find(t) >= 0;
-        show(t ? `<b>${T('Google dengar')}:</b> "${esc(t)}"<br>${wake ? T('Nama "Lekir" dikesan ✓') : T('Nama "Lekir" TIDAK dikesan dalam ayat ini.')}` : T('Google tak dengar apa-apa. Cuba lebih dekat dengan mic, atau semak "Rakam 5 saat".'));
+        show(t ? `<b>${T('Google dengar')}:</b> "${esc(t)}"<br>${wake ? T(`Nama "${L.S.botName || 'Lekir'}" dikesan ✓`) : T(`Nama "${L.S.botName || 'Lekir'}" TIDAK dikesan dalam ayat ini.`)}` : T('Google tak dengar apa-apa. Cuba lebih dekat dengan mic, atau semak "Rakam 5 saat".'));
       }
     });
   }

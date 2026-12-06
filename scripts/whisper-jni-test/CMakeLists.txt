@@ -1,5 +1,5 @@
 # Lekir · ujian hos untuk pembungkus JNI whisper (lekir_whisper.c) — dijalankan di CI (Linux x86_64).
-# Sama kod C seperti dalam APK; hanya seni bina CPU berbeza.
+# Sama kod C seperti dalam APK (termasuk aneforge); hanya seni bina CPU berbeza.
 cmake_minimum_required(VERSION 3.22)
 project(lekirwhisper_host C CXX)
 set(CMAKE_CXX_STANDARD 17)
@@ -11,9 +11,10 @@ set(GGML_OPENMP ${LEKIR_OPENMP} CACHE BOOL "" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 find_package(JNI REQUIRED)
 add_subdirectory(${WHISPER}/ggml ggml)
-add_library(lekirwhisper SHARED ${WHISPER}/src/whisper.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../../android/app/src/main/cpp/lekir_whisper.c)
-target_include_directories(lekirwhisper PRIVATE ${WHISPER}/include ${WHISPER}/src ${JNI_INCLUDE_DIRS})
+add_library(lekirwhisper SHARED ${WHISPER}/src/whisper.cpp ${WHISPER}/src/aneforge/whisper-aneforge.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../../android/app/src/main/cpp/lekir_whisper.c)
+target_include_directories(lekirwhisper PRIVATE ${WHISPER} ${WHISPER}/include ${WHISPER}/src ${JNI_INCLUDE_DIRS})
 target_link_libraries(lekirwhisper PRIVATE ggml)
+target_link_options(lekirwhisper PRIVATE -Wl,--no-undefined)   # simbol tak terlerai = gagal bina, bukan gagal semasa jalan
 target_compile_definitions(lekirwhisper PUBLIC GGML_USE_CPU)
 target_compile_definitions(lekirwhisper PRIVATE WHISPER_VERSION="host-test")
 target_compile_definitions(lekirwhisper PRIVATE LEKIR_TIMINGS)

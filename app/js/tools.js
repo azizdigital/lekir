@@ -96,7 +96,7 @@
           + (sk.length ? ' Claude also has the owner\'s skills and will use them when relevant, so use ask_claude for tasks matching these skills: ' + sk.slice(0, 25).map(s => `${s.name} (${s.description})`).join('; ') : '');
       },
       parameters: obj({ question: S('STRING', 'full question with context') }, ['question']),
-      run: async a => { try { const t = await L.brain.claude(a.question); return { ok: true, answer: t }; } catch (e) { return { ok: false, error: e.friendly || e.message }; } } },
+      run: async a => { try { const t = await L.brain.claude(a.question); return { ok: true, answer: t }; } catch (e) { return { ok: false, error: e.friendly || e.message || L.brain.friendly(e) }; } } },
     { name: 'search_web', description: 'Search the web (DuckDuckGo) and return short results.',
       parameters: obj({ query: S('STRING', 'search query') }, ['query']),
       run: async a => { try { return { ok: true, results: await L.brain.search(a.query) }; } catch (e) { return { ok: false, error: e.message }; } } },
@@ -129,7 +129,7 @@
     { name: 'set_style', description: 'Change Lekir\'s look: minimal, hud or pixel.',
       parameters: obj({ look: S('STRING', 'minimal|hud|pixel') }, ['look']),
       run: a => { if (!['minimal', 'hud', 'pixel'].includes(a.look)) return { ok: false }; L.S.look = a.look; L.save(); L.ui.applyLook(); return { ok: true }; } },
-    { name: 'meeting', description: 'Start or stop recording a meeting for offline transcription on the PC.',
+    { name: 'meeting', description: 'Start or stop recording a meeting. Whisper transcribes it offline on the phone, or on the PC Hub when connected.',
       parameters: obj({ action: S('STRING', 'start|stop'), title: S('STRING', 'meeting title') }, ['action']),
       run: async a => L.meeting ? (a.action === 'stop' ? L.meeting.stop() : L.meeting.start(a.title)) : { ok: false } },
     { name: 'schedule_job', description: 'Schedule recurring work on the PC (Claude Code), e.g. "every weekday 08:00 summarise tech news". when like "daily 08:00" or "weekdays 08:00".',

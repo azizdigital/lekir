@@ -223,7 +223,7 @@
 
   /* OLED: anjak sedikit setiap 2 minit supaya piksel tak "terbakar" */
   setInterval(() => {
-    if (!L.S.oledShift) { F.shift.x = F.shift.y = 0; return; }
+    if (!L.S.oledShift) { F.shift.x = F.shift.y = 0; document.documentElement.style.setProperty('--shift-x', '0px'); document.documentElement.style.setProperty('--shift-y', '0px'); return; }
     F.shift.x = Math.round((Math.random() * 2 - 1) * 10);
     F.shift.y = Math.round((Math.random() * 2 - 1) * 8);
     document.documentElement.style.setProperty('--shift-x', F.shift.x + 'px');

@@ -21,7 +21,10 @@
     mark(ev, data) {
       log.push([Date.now(), ev, data == null ? '' : (typeof data === 'string' ? data : JSON.stringify(data))]);
       if (log.length > MAX) { log.shift(); sessionStart = Math.max(0, sessionStart - 1); }
-      if (!saveTimer) saveTimer = setTimeout(persist, 3000);   // simpan dalam 3 s
+      /* simpan setiap 15 s (log 3 hari besar; dulu setiap 3 s membebankan thread utama semasa Live). Ralat disimpan segera. */
+      const urgent = /ralat|error|ranap|crash|gagal/i.test(ev);
+      if (urgent && saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+      if (!saveTimer) saveTimer = setTimeout(persist, urgent ? 1000 : 15000);
     },
     /* all = semua 3 hari; jika tidak, sesi ini sahaja */
     lines(n = 500, all = false) {
@@ -38,7 +41,7 @@
         `Peranti: ${navigator.userAgent}`,
         app.model ? `Model: ${app.model} · Android ${app.android || ''}` : '',
         `Rangkaian: ${navigator.onLine ? 'online' : 'OFFLINE'}${c.effectiveType ? ` · ${c.effectiveType} · ${c.downlink} Mbps · rtt ${c.rtt} ms` : ''}`,
-        `Mod: ${L.S.mainMode} · Live model: ${L.S.liveModel} · persona: ${L.S.persona} · suara mod biasa: ${L.S.voiceEngine} · AI: ${L.S.brain || ''}`,
+        `Mod: ${L.S.mainMode} · Live model: ${L.S.liveModel} · persona: ${L.S.persona} · suara mod biasa: ${L.S.voiceEngine} · AI: ${L.S.geminiKey ? 'Gemini ' + L.S.geminiModel : ''}${L.S.groqKey ? ' + Groq' : ''}${L.S.claudeKey ? ' + Claude' : ''}${L.S.useHubClaude ? ' + Claude (Hub)' : ''} · wake: ${L.stt && L.stt.wakeEngine ? L.stt.wakeEngine() : ''}`,
         `Hub: ${L.link && L.link.connected ? 'bersambung' : 'tidak'}`,
         '--- log ---'
       ].filter(Boolean);

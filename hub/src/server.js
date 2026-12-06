@@ -250,7 +250,7 @@ class Hub extends EventEmitter {
     } catch (e) { fail(e); }
   }
 
-  /* beberapa phone dengar nama serentak: yang pertama dalam 600 ms menang */
+  /* beberapa phone dengar nama serentak: yang pertama dalam 2.5 s menang */
   claimWake(client, m) {
     const now = Date.now();
     if (!this.wakeWindow || now - this.wakeWindow.at > 2500) this.wakeWindow = { at: now, winner: client.key };
