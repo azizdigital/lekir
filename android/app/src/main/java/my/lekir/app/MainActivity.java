@@ -81,6 +81,14 @@ public class MainActivity extends Activity {
                 }
                 return false;
             }
+            /* paparan Lekir mati (kehabisan memori / ranap): buka semula, jangan biar skrin beku */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                android.util.Log.w("Lekir", "WebView renderer mati, crash=" + (detail != null && detail.didCrash()));
+                getSharedPreferences("lekir", MODE_PRIVATE).edit().putString("lastCrash", (detail != null && detail.didCrash() ? "ranap" : "dibunuh sistem (memori)") + " @ " + new java.util.Date()).apply();
+                recreate();
+                return true;
+            }
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
@@ -105,6 +113,21 @@ public class MainActivity extends Activity {
             }
         });
 
+        /* pengawal: jika JavaScript Lekir beku lebih 10 s, tamatkan renderer (onRenderProcessGone akan buka semula) */
+        if (Build.VERSION.SDK_INT >= 29) {
+            web.setWebViewRenderProcessClient(new android.webkit.WebViewRenderProcessClient() {
+                long since = 0;
+                @Override public void onRenderProcessUnresponsive(WebView v, android.webkit.WebViewRenderProcess p) {
+                    long now = System.currentTimeMillis();
+                    if (since == 0) since = now;
+                    else if (now - since > 10000 && p != null) {
+                        getSharedPreferences("lekir", MODE_PRIVATE).edit().putString("lastCrash", "beku >10 s @ " + new java.util.Date()).apply();
+                        p.terminate();
+                    }
+                }
+                @Override public void onRenderProcessResponsive(WebView v, android.webkit.WebViewRenderProcess p) { since = 0; }
+            });
+        }
         bridge = new Bridge(this);
         web.addJavascriptInterface(bridge, "AndroidBridge");
         askPermissions();

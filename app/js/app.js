@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const L = window.L, $ = L.$, U = L.ui, F = L.face;
+  let wakeSince = 0;
   let started = false, mode = 'off', lastActivity = Date.now(), sleeping = false, followUp = false, busy = false, wakeTimer = 0, recErrors = 0, wakeHeard = false;
   const paused = new Set();
 
@@ -100,11 +101,11 @@
     }
     wakeTimer = setTimeout(() => {
       if (!canListen()) return;
-      wakeHeard = false;
+      wakeHeard = false; wakeSince = Date.now();
       L.stt.start({
         lang: L.S.lang, purpose: 'wake',
         onPartial: (t) => { if (!wakeHeard && L.wake.find(t) >= 0) { wakeHeard = true; L.diag && L.diag.mark('wake: dengar (separa)', t.slice(0, 40)); activity(); L.sound.chirp('wake'); F.setEmotion('surprised', 700); U.status('listen', 'Ya?'); } },
-        onError: (e) => { if (e === 'not-allowed' || e === 'service-not-allowed') { U.toast('Mikrofon tidak dibenarkan'); paused.add('mic'); } else if (e !== 'no-speech' && e !== 'aborted') recErrors++; },
+        onError: (e) => { if (e === 'not-allowed' || e === 'service-not-allowed') { U.toast('Mikrofon tidak dibenarkan'); paused.add('mic'); } else if (e !== 'no-speech' && e !== 'aborted') { recErrors++; L.diag && L.diag.mark('wake: ralat', e + ' (' + recErrors + ')'); } },
         onEnd: (t) => {
           const idx = t ? L.wake.find(t) : -1;
           if (idx >= 0 || wakeHeard) L.diag && L.diag.mark('wake: ayat tamat', (t || '').slice(0, 40));
@@ -306,6 +307,19 @@
     if (r.ok) { L.sound.chirp('done'); L.ui.toast(`Peringatan dari PC: ${m.text} (${r.when})`); }
   });
   L.on('confirmOpen', (text, speak) => { if (speak && mode !== 'live') L.tts.speak(text.split('\n')[0] + ' Ya atau tak?').then(() => { if (U.confirmOpen() && mode !== 'live') listenCommand(false); }); });
+
+  /* ---------------- pengawal wake word: jangan biar Lekir berhenti mendengar ---------------- */
+  setInterval(() => {
+    if (!started || mode !== 'idle' || L.S.micMode !== 'wake' || !canListen()) return;
+    const now = Date.now();
+    if (L.stt.active() && wakeSince && now - wakeSince > 20000) {          // pengecam Android tersangkut (tiada hasil/ralat)
+      L.diag && L.diag.mark('wake: tersangkut 20 s, set semula pengecam');
+      try { L.native && L.native.resetSpeech && L.native.resetSpeech(); } catch (e) {}
+      L.stt.stop(); wakeSince = 0; recErrors = 0; setTimeout(scheduleWake, 800);
+    } else if (!L.stt.active() && now - wakeSince > 15000) {             // gelung berhenti tanpa sebab
+      L.diag && L.diag.mark('wake: tidak mendengar, mula semula'); wakeSince = now; recErrors = 0; scheduleWake();
+    }
+  }, 3000);
 
   /* ---------------- idle, malap, tidur ---------------- */
   setInterval(() => {

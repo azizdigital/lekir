@@ -99,6 +99,13 @@ public class Bridge {
     /* ---------- suara ---------- */
     @JavascriptInterface public void startListening(String lang, int token, boolean wake, boolean preferOffline) { main.post(() -> speech.start(lang, token, wake, preferOffline)); }
     @JavascriptInterface public void stopListening() { main.post(speech::stop); }
+    /** pengecam suara tersangkut: musnahkan dan cipta semula */
+    @JavascriptInterface public void resetSpeech() { main.post(speech::destroy); }
+    /** sebab app dibuka semula kali lepas (beku / ranap / memori), sekali baca */
+    @JavascriptInterface public String lastCrash() {
+        android.content.SharedPreferences sp = act.getSharedPreferences("lekir", android.content.Context.MODE_PRIVATE);
+        String v = sp.getString("lastCrash", ""); if (!v.isEmpty()) sp.edit().remove("lastCrash").apply(); return v;
+    }
     @JavascriptInterface public void speak(int id, String text, String lang, double rate, double pitch) { main.post(() -> tts.speak(id, text, lang, (float) rate, (float) pitch)); }
     @JavascriptInterface public void stopSpeaking() { main.post(tts::stop); }
     @JavascriptInterface public void setVoice(String engine, String enVoice) { tts.setVoice(engine, enVoice); }

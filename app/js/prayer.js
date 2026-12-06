@@ -113,10 +113,11 @@
     const now = Date.now();
     return P.today.find(p => p.at > now && p.key !== 'imsak' && p.key !== 'syuruk') || null;
   };
+  /* waktu fardu semasa; syuruk hingga zohor = tiada */
   P.current = () => {
     const now = Date.now(); let c = null;
-    for (const p of P.today) if (p.at <= now && p.key !== 'imsak' && p.key !== 'syuruk') c = p;
-    return c;
+    for (const p of P.today) if (p.at <= now && p.key !== 'imsak') c = p;
+    return c && c.key === 'syuruk' ? null : c;
   };
   /* ---------------- arah kiblat (kompas phone) ---------------- */
   const Q = L.qibla = {

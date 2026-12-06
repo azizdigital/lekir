@@ -5,6 +5,9 @@
 
   /* ---------------- log diagnostik ---------------- */
   const log = [];
+  /* log disimpan dalam phone setiap 20 s: jika app beku/dibuka semula, log sesi lepas masih ada */
+  let prev = ''; try { prev = localStorage.getItem('lekir.diag.cur') || ''; if (prev) localStorage.setItem('lekir.diag.prev', prev); } catch (e) {}
+  const persist = () => { try { localStorage.setItem('lekir.diag.cur', D.lines(400).join('\n')); } catch (e) {} };
   const D = L.diag = {
     mark(ev, data) {
       log.push([Date.now(), ev, data == null ? '' : (typeof data === 'string' ? data : JSON.stringify(data))]);
@@ -14,6 +17,8 @@
       const t = ts => { const d = new Date(ts); return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
       return log.slice(-n).map(([ts, ev, d]) => `${t(ts)} ${ev}${d ? ' ' + d : ''}`);
     },
+    previous() { try { return localStorage.getItem('lekir.diag.prev') || ''; } catch (e) { return ''; } },
+    persist: () => persist(),
     report() {
       const c = navigator.connection || {};
       let app = {}; try { app = L.native && L.native.appInfo ? JSON.parse(L.native.appInfo() || '{}') : {}; } catch (e) {}
@@ -66,6 +71,8 @@
   window.addEventListener('online', () => { D.mark('internet', 'online ' + net()); B.clear('net'); B.flash('net-ok', 'Internet kembali'); });
   if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => D.mark('rangkaian', net()));
   D.mark('mula', `${L.version} ${net()}`);
+  try { const c = L.native && L.native.lastCrash && L.native.lastCrash(); if (c) D.mark('DIBUKA SEMULA', 'sebab: ' + c); } catch (e) {}
+  document.addEventListener('visibilitychange', persist);
 
   /* ---------------- ukuran prestasi (setiap 20 s) ----------------
      fps   = bingkai sesaat sebenar (muka HUD);  lag = kelewatan maksimum JavaScript (ms);
@@ -89,5 +96,6 @@
     if (L.S.camera || L.S.gestures) extra.push('kamera ' + (L.camera && L.camera.running && L.camera.running() ? 'hidup' : 'mati'));
     if (L.live && L.live.active && L.live.active()) extra.push('Live aktif');
     D.mark('prestasi', parts.concat(extra).join(' · '));
+    persist();
   }, 20000);
 })();

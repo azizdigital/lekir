@@ -83,7 +83,7 @@
         <p class="note">Huawei: Settings › Apps › Launch › Lekir › "Manage manually", hidupkan ketiga-tiga suis.</p>` : ''}
       <h3>Diagnostik</h3>
       <p class="note">Rekod masa Lekir (sambungan Live, berapa lama Gemini menjawab, panggilan internet, muat suara). Tiada kunci API atau isi perbualan penuh.</p>
-      <div class="row-inline">${f.btn('btnDiagCopy', 'Salin log')}${f.btn('btnDiagShow', 'Tunjuk 30 baris terakhir')}</div>
+      <div class="row-inline">${f.btn('btnDiagCopy', 'Salin log')}${f.btn('btnDiagPrev', 'Salin log sesi lepas')}${f.btn('btnDiagShow', 'Tunjuk 30 baris terakhir')}</div>
       <pre id="diagOut" class="diag-pre" hidden></pre>
       <h3>Data</h3>
       <div class="row-inline">${f.btn('btnSetup', 'Ulang setup')}${f.btn('btnClearChat', 'Padam sejarah sembang')}</div>
@@ -139,8 +139,8 @@
     if (id === 'btnWhDel' && await L.ui.confirm(L.t('Padam model transkrip ini dari phone?'))) { L.whisperLocal.remove(L.S.meetModel); render(); }
     if (id === 'btnTtsSettings') L.native.openSettings('tts');
     if (id === 'btnDiagShow') { const o = L.$('diagOut'); o.hidden = false; o.textContent = L.diag.lines(30).join('\n') || '(kosong)'; }
-    if (id === 'btnDiagCopy') {
-      const txt = L.diag.report();
+    if (id === 'btnDiagCopy' || id === 'btnDiagPrev') {
+      const txt = id === 'btnDiagPrev' ? ('--- LOG SESI LEPAS ---\n' + (L.diag.previous() || '(tiada)')) : L.diag.report();
       let ok = false;
       try { await navigator.clipboard.writeText(txt); ok = true; } catch (er) {
         const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
